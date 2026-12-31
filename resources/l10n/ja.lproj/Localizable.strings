@@ -220,6 +220,7 @@
 "Clear Browsing Data…" = "閲覧履歴データを削除…";
 "Language Settings" = "言語設定";
 "Check for Updates…" = "アップデートを確認…";
+"Services" = "サービス";
 "Essential Keyboard Shortcuts" = "基本のキーボードショートカット";
 "Release Notes" = "リリースノート";
 "Reveal Cra Data" = "CraのデータをFinderに表示";
@@ -428,7 +429,7 @@
 
 /* The sidebar's menus: favorites */
 "Drag to add Favorites" = "ドラッグしてお気に入りに追加";
-"Favorites keep your most used sites and apps close" = "よく使うサイトやアプリをすぐに開けます";
+"Favorites keep your most used sites and apps close" = "よく使うサイトや\nアプリをすぐに開けます";
 "Remove from Favorites" = "お気に入りから外す";
 "Remove Favorite" = "お気に入りを削除";
 "Show Unread Badge" = "未読バッジを表示";
@@ -807,6 +808,7 @@
 "Recent tabs" = "最近使ったタブ";
 "Recent tabs listed before you type." = "入力する前に表示する、最近使ったタブの数です。";
 "None" = "なし";
+"None (recent tabs)" = "なし";
 "Results" = "候補";
 "Results listed as you type." = "入力中に表示する候補の数です。";
 "Only this space’s tabs" = "このスペースのタブだけ";
@@ -1154,10 +1156,11 @@
 "Received in the last round" = "前回の同期で受信した数";
 "Waiting to send" = "送信待ちの数";
 "Last error" = "前回の同期のエラー";
+"None (last error)" = "なし";
 "iCloud account" = "iCloudアカウント";
 "Push" = "iCloudからのプッシュ通知";
-"On: changes from other Macs arrive right away" = "オン: ほかのMacでの変更がすぐに届きます";
-"Off: Cra checks every 30 seconds" = "オフ: Craの使用中は30秒ごとに確認します";
+"On: changes from other Macs arrive right away" = "オン: ほかのMacの変更をすぐに受信";
+"Off: Cra checks every 30 seconds" = "オフ: Craの使用中は30秒ごとに確認";
 "Got another Mac's changes from iCloud" = "ほかのMacの変更をiCloudから受信しました";
 "Sent this Mac's changes to iCloud" = "このMacの変更をiCloudに送信しました";
 "Nothing to send or get" = "送受信するものはありませんでした";
@@ -3319,6 +3322,7 @@
 "Greeting" = "あいさつ";
 "Sites" = "サイト";
 "What's New" = "新機能";
+"None (background)" = "なし";
 "Space Colors" = "スペースの色";
 "Desktop Wallpaper" = "デスクトップの壁紙";
 "Your Picture" = "自分の画像";
