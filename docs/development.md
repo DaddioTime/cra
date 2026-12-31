@@ -348,6 +348,7 @@ what one look costs (one claim on the file coordinator, about a millisecond) is 
   the bundled GitHub, GitLab and Jira providers in `resources/live-folder-plugins`, through
   `LiveFolderPluginProcess` with made-up session responses: permissions, timeouts, and each
   provider's parsing and sign-in cases (`Tests/LiveFolderProviderTests.swift`).
+- `scripts/test-address-field-navigation.sh`: `AddressInputField`, `AddressFieldEditor`, and `CommandFieldEditor` off screen with conflicting menu shortcuts and real `NSEvent.keyEvent` presses: Home/End caret movement and horizontal scrolling on long URLs, Shift+Home/End selection, macOS line/document navigation shortcuts beating `MainMenu`, IME marked-text preservation, and leaving shortcuts to the menu when unfocused. Runs from `scripts/test.sh` and accepts `CRA_TEST_SWIFTC_FLAGS` and `CRA_TEST_KEEP`.
 - `scripts/test-key-bindings.sh` checks the plugin commands, tab shortcuts, conflicts, sync
   and resets on its own `keybindings.json`. The `pinned-tab-shortcut` scenario switches between
   a favorite and a pin across spaces, verifies the page keeps its state and checks that

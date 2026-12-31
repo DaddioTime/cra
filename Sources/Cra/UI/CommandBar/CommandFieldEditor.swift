@@ -40,19 +40,6 @@ final class CommandInputCell: NSTextFieldCell {
 /// Posts a text change for every change to the marked text, as for typed text, so the field's delegate hears it
 /// (CommandBarComposing decides what the bar does with it).
 final class CommandFieldEditor: AddressFieldEditor {
-    // Home and End scroll a document by default. Send the single-line editing commands
-    // through the delegate so End accepts an inline completion just like ⌘→.
-    override func doCommand(by selector: Selector) {
-        switch selector {
-        case #selector(NSResponder.scrollToBeginningOfDocument(_:)):
-            super.doCommand(by: #selector(NSResponder.moveToBeginningOfLine(_:)))
-        case #selector(NSResponder.scrollToEndOfDocument(_:)):
-            super.doCommand(by: #selector(NSResponder.moveToEndOfLine(_:)))
-        default:
-            super.doCommand(by: selector)
-        }
-    }
-
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
         didChangeText()
