@@ -595,9 +595,9 @@ extension AppDelegate {
             return true
         }
         // settingsClick=<button>: a click on that button of the page Settings shows, as a person's click arrives
-        // (DialogClick); "settings click <button>: clicked|not in sight" (#2650).
+        // (DialogClick), or of the sheet over it; "settings click <button>: clicked|not in sight" (#2650).
         if let button = dict["settingsClick"].map({ $0.removingPercentEncoding ?? $0 }) {
-            let clicked = settingsWindow.map { DialogClick.post(button, in: $0) } ?? false
+            let clicked = settingsWindow.map { DialogClick.post(button, in: $0.attachedSheet ?? $0) } ?? false
             let at = DialogClick.frames[button].map { NSStringFromRect($0) } ?? "no frame"
             CraLog.note("settings click \(button): \(clicked ? "clicked" : "not in sight (\(at) of \(NSStringFromSize(settingsWindow?.frame.size ?? .zero)))")")
             return true
