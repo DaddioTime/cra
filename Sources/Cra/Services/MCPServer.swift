@@ -176,7 +176,7 @@ extension MCPServer {
     /// Agents the user answered, remembered by identity (MCPAgents). Settings lists and forgets them.
     var agents: [MCPAgent] { settings.agents }
 
-    /// page_evaluate, page_mock and page_init_script: off unless the user turns them on, since a script can read anything a page
+    /// page_evaluate, page_mock, page_init_script and page_recording: off unless the user turns them on, since a script can read anything a page
     /// holds, passwords Chromium filled in included (an agent's click counts as the user's gesture), and mocks
     /// control responses/headers that drive page scripts.
     var allowsScripts: Bool {
@@ -631,7 +631,7 @@ extension MCPServer {
         let peer = MCPPeer.of(socket: client)
         let protocolSession = MCPSession(serverVersion: MCPConnection.serverVersion())
         protocolSession.disabledTools = { [weak self] in
-            self?.effectiveDisabledTools ?? ["page_evaluate", "page_mock", "page_init_script", "browser_headers", "history_search", "browser_repl"]
+            self?.effectiveDisabledTools ?? ["page_evaluate", "page_mock", "page_init_script", "page_recording", "browser_headers", "history_search", "browser_repl"]
         }
         protocolSession.offReason = { name in
             switch name {
@@ -641,6 +641,8 @@ extension MCPServer {
                 return MCPMock.disabledReason
             case "page_init_script":
                 return MCPInitScript.disabledReason
+            case "page_recording":
+                return MCPRecording.disabledReason
             case "browser_headers":
                 return BrowserHeaders.disabledReason
             case "browser_repl":
@@ -3010,6 +3012,8 @@ extension MCPServer {
             return MCPMock.disabledReason
         case "page_init_script":
             return MCPInitScript.disabledReason
+        case "page_recording":
+            return MCPRecording.disabledReason
         case "browser_headers":
             return BrowserHeaders.disabledReason
         case "browser_repl":

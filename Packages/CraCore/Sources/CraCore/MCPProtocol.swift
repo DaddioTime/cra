@@ -123,6 +123,7 @@ public enum MCPProtocol {
         tool("page_styles", "Inspect computed styles and matched CSS rules without running JS (untrusted). Exactly one of ref (open shadow roots/same-site iframes ok) or selector. Omitted properties returns key layout/visual and matched-rule properties.", ["tabId": "string", "ref": "string", "selector": "string", "properties": "array", "box": "boolean", "includeInherited": "boolean", "includeUserAgent": "boolean", "offset": "integer", "limit": "integer"], ["tabId"]),
         tool("page_mock", "Mock HTTP(S) requests on loopback tabs (localhost, 127.0.0.1, ::1; requires JS setting). set installs/replaces, list inspects, clear removes one/all. error not with status, body, contentType, headers. Rules clear on cross-origin navigation.", ["tabId": "string", "action": "string", "url": "string", "method": "string", "status": "integer", "body": "string", "contentType": "string", "headers": "object", "error": "string"], ["tabId", "action"]),
         tool("page_init_script", "Run JS (main world, function scope) before a loopback page's own scripts on every load (requires JS setting). add returns id and starts at the next load; remove without id removes all yours. Clears on cross-origin navigation.", ["tabId": "string", "action": "string", "script": "string", "id": "string"], ["tabId", "action"]),
+        tool("page_recording", "Record a loopback tab's same-origin HTTP and its loopback WebSockets, and replay them without the server (requires JS setting). start (payloads=true keeps redacted bodies, needed for replay), events (cursor sinceId), status, stop (saves HAR + socket timeline locally, returns recording id; ends a replay with its mismatches), replay (strict=true default: unrecorded requests fail). Reload after start and replay.", ["tabId": "string", "action": "string", "payloads": "boolean", "sinceId": "integer", "recording": "string", "strict": "boolean"], ["tabId", "action"]),
         tool("tab_handoff", "Hand off a handoffCapable background tab to the user in a non-focus-stealing Little Window (start), poll status (status), wait for user return (wait, optional handoffId; timedOut=true on timeout without disconnecting), consume return once (resume, optional handoffId), or cancel and destroy (cancel). Persistent MCP only; refuses CLI.", ["tabId": "string", "action": "string", "reason": "string", "handoffId": "string", "timeoutMs": "integer"], ["tabId", "action"]),
         tool("browser_headers", "Inject/override/remove HTTP headers via DNR session rules (requires JS setting). Scoped via condition.tabIds strictly to this session's attached tabs; in-memory, clears on disconnect, Take Over, Abort, or quit. Blocked security/credential/transport headers: Host, Cookie, Authorization, Origin, Referer, Sec-*, Set-Cookie, Content-Security-Policy, Access-Control-Allow-*, Access-Control-Expose-Headers, X-Frame-Options, X-Content-Type-Options, Permissions-Policy, Strict-Transport-Security, Cross-Origin-*, Clear-Site-Data, Location, Refresh, etc. Reports wire mismatches and Abort proactively.", ["action": "string", "id": "string", "domains": "array", "urlFilter": "string", "requestHeaders": "object", "responseHeaders": "object"], ["action"]),
         tool("browser_repl", "Run async JS via cra.<tool>(), cra.sleep, cra.help(), args & state (sandboxed; REPL setting).", ["code": "string", "args": "object", "reset": "boolean", "timeoutMs": "integer"], ["code"])
@@ -181,7 +182,7 @@ public enum MCPProtocol {
         } else {
             fields["section"]?["enum"] = ["favorites", "pinned", "today"]
         }
-        fields["action"]?["enum"] = name == "page_dialog" ? ["accept", "dismiss"] : name == "site_notes" ? ["get", "set", "append", "delete", "list"] : (name == "page_mock" || name == "browser_headers") ? ["set", "list", "clear"] : name == "page_init_script" ? MCPInitScript.actions : name == "tab_handoff" ? MCPHandoffValidation.allowedActions : ["back", "forward", "reload"]
+        fields["action"]?["enum"] = name == "page_dialog" ? ["accept", "dismiss"] : name == "site_notes" ? ["get", "set", "append", "delete", "list"] : (name == "page_mock" || name == "browser_headers") ? ["set", "list", "clear"] : name == "page_init_script" ? MCPInitScript.actions : name == "page_recording" ? MCPRecording.actions : name == "tab_handoff" ? MCPHandoffValidation.allowedActions : ["back", "forward", "reload"]
         if name == "tab_handoff" {
             fields["handoffId"]?["format"] = "uuid"
             fields["handoffId"]?["maxLength"] = 36
@@ -257,6 +258,7 @@ public enum MCPProtocol {
             fields["script"]?["maxLength"] = MCPInitScript.maxScriptBytes
             fields["id"]?["maxLength"] = MCPInitScript.maxIDLength
         }
+        if name == "page_recording" { fields["recording"]?["maxLength"] = MCPRecording.idLength }
         if MCPLocator.tools.contains(name) {
             fields["timeoutMs"]?["minimum"] = 0; fields["timeoutMs"]?["maximum"] = waitTimeoutLimitMs
         }
@@ -481,6 +483,7 @@ public enum MCPProtocol {
         if name == "page_styles", let issue = MCPStyles.problem(arguments: arguments) { return issue }
         if name == "page_mock", let issue = MCPMock.problem(arguments: arguments) { return issue }
         if name == "page_init_script", let issue = MCPInitScript.problem(arguments: arguments) { return issue }
+        if name == "page_recording", let issue = MCPRecording.problem(arguments: arguments) { return issue }
         if name == "browser_headers", let issue = BrowserHeaders.problem(arguments: arguments) { return issue }
         if name == "browser_repl" {
             guard let code = arguments["code"] as? String else { return "code must be a string." }

@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Real-app checks for what agents do on a developer's own local page: scripts that run before the page's (page_init_script,
-#3221) and elements found by role and name (locator, #3223), with DevTools closed and open. Uses a temporary profile and a
+#3221), elements found by role and name (locator, #3223) and a page played back without its server (page_recording, #3222),
+with DevTools closed and open. Uses a temporary profile and a
 local HTTP fixture only, and keeps Cra behind other apps.
 
     python3 Tests/mcp_local.py --app build/Cra.app
 """
 import argparse
+import base64
+import hashlib
 import http.server
 import json
 import os
@@ -48,8 +51,9 @@ FORMS = {
     "/swap": "<script>const old = button('Save', true); f.append(old); window.swap = () => old.replaceWith(button('Save'))</script>",
     "/two": "<script>f.append(button('Save'), button('Save'))</script>",
     "/covered": "<div id=over style='position:fixed;inset:0;z-index:9'></div><script>f.append(button('Save')); setTimeout(() => over.remove(), 1500)</script>",
+    # Never still for a moment, as it would be at the ends of a swing.
     "/moving": "<script>const b = button('Save'); f.append(b); const t0 = performance.now(); (function go() { const t = performance.now() - t0;"
-               " b.style.left = t < 2500 ? 200 + 150 * Math.sin(t / 60) + 'px' : '20px'; if (t < 2500) requestAnimationFrame(go) })()</script>",
+               " b.style.left = t < 2500 ? 20 + t % 400 + 'px' : '20px'; if (t < 2500) requestAnimationFrame(go) })()</script>",
     # The press itself replaces the button: one press, whatever the page does next.
     "/pressed": "<script>const b = button('Save'); f.append(b); b.addEventListener('mousedown', () => b.replaceWith(button('Save')))</script>",
     "/late": "<script>setTimeout(() => { const i = document.createElement('input'); i.setAttribute('aria-label', 'Full name'); f.append(i) }, 1200)</script>",
@@ -72,6 +76,79 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+BOARD = """<!doctype html><title>Board</title><link rel=icon href="data:,"><h1>Board ready</h1><ul id=list></ul><script>
+const show = items => { for (const item of items) { const li = document.createElement('li'); li.textContent = item; list.append(li); } };
+const shown = () => [...list.children].map(li => li.textContent);
+fetch('/items').then(r => r.json()).then(items => {
+  show(items);
+  window.live = new WebSocket(location.origin.replace('http', 'ws') + '/live');
+  live.onopen = () => live.send('join');
+  live.onmessage = e => show([JSON.parse(e.data).item]);
+});
+</script>"""
+
+
+class Backend:
+    """A dashboard's server: an empty list over HTTP, then one item over its WebSocket. It can go offline and come back."""
+    def __init__(self):
+        self.port, self.item, self.asked, self.server, self.sockets = 0, "one", [], None, []
+        self.start()
+
+    def start(self):
+        backend = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                # DevTools asks for its own settings file, past the page and so past the replay.
+                if not self.path.startswith("/.well-known/"):
+                    backend.asked.append(self.path)
+                if self.headers.get("Upgrade", "").lower() == "websocket":
+                    key = self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+                    self.send_response(101)
+                    self.send_header("Upgrade", "websocket")
+                    self.send_header("Connection", "Upgrade")
+                    self.send_header("Sec-WebSocket-Accept", base64.b64encode(hashlib.sha1(key.encode()).digest()).decode())
+                    self.end_headers()
+                    backend.sockets.append(self.connection)
+                    self.close_connection = True
+                    try:
+                        # The page's "join", masked, then one text frame back; the connection stays open until the end.
+                        if len(self.rfile.read(10)) == 10:
+                            text = json.dumps({"item": backend.item}).encode()
+                            self.wfile.write(bytes([0x81, len(text)]) + text)
+                            self.rfile.read(1)
+                    except OSError:
+                        pass
+                    return
+                body, kind = (BOARD, "text/html; charset=utf-8") if self.path.split("?")[0] == "/" else ("[]", "application/json")
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Set-Cookie", "session=topsecretcookie")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body.encode())
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
+        self.port = self.server.server_port
+        self.url = "http://127.0.0.1:" + str(self.port)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+        for connection in self.sockets:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        self.sockets = []
 
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture)
@@ -209,6 +286,57 @@ try:
               and two["structuredContent"]["input"]["dispatchAttempted"] is False, two)
         return tab
 
+    def board(tab, wanted):
+        """Reloads the dashboard and gives its list once it is `wanted`, and a second later."""
+        js(tab, "window.old = 1")
+        agent.value("page_history", tabId=tab, action="reload")
+        eventually(lambda: js(tab, "typeof old + (typeof shown == 'function' ? shown() : '')") == "undefined" + wanted)
+        time.sleep(1)
+        return js(tab, "shown()")
+
+    def replays(name, **open_with):
+        backend = Backend()
+        tab = agent.value("tab_open", url=backend.url + "/", **open_with)["tabId"]
+        agent.value("page_wait", tabId=tab, text="Board ready")
+        return replays_in(tab, name, backend)
+
+    def replays_in(tab, name, backend):
+        eventually(lambda: js(tab, "typeof shown == 'function' && shown().length") == 1)
+        agent.value("page_recording", tabId=tab, action="start", payloads=True)
+        check(name + ": recording changes nothing on the page", board(tab, "one") == ["one"])
+        events = agent.value("page_recording", tabId=tab, action="events")
+        kinds = [event["kind"] for event in events["events"]]
+        check(name + ": events tell of the requests and the WebSocket, in order",
+              kinds.count("http") == 2 and kinds[-3:] == ["socket_open", "socket_sent", "socket_received"] and events["droppedEvents"] == 0, events)
+        check(name + ": and only what is new after a cursor",
+              agent.value("page_recording", tabId=tab, action="events", sinceId=events["events"][-1]["id"])["events"] == [])
+        saved = agent.value("page_recording", tabId=tab, action="stop")
+        files = [Path(saved["har"]), Path(saved["sockets"])]
+        text = "".join(file.read_text() for file in files)
+        check(name + ": two private files, without the cookie", all(file.stat().st_mode & 0o777 == 0o600 for file in files)
+              and "topsecretcookie" not in text and json.loads(files[0].read_text())["log"]["version"] == "1.2" and saved["requests"] == 2
+              and saved["webSockets"] == 1, saved)
+
+        backend.stop()
+        backend.item = "two"
+        asked = len(backend.asked)
+        agent.value("page_recording", tabId=tab, action="replay", recording=saved["recording"])
+        check(name + ": with the server offline the page shows exactly the one item", board(tab, "one") == ["one"], js(tab, "shown()"))
+        js(tab, "window.missed = ''; fetch('/other').catch(e => missed = String(e)); 1")
+        eventually(lambda: "Failed to fetch" in js(tab, "missed"))
+        status = agent.value("page_recording", tabId=tab, action="status")
+        check(name + ": a request that wasn't recorded fails and is reported",
+              [(miss["what"], miss["url"]) for miss in status["mismatches"]] == [("not_recorded", backend.url + "/other")], status)
+        busy = agent.failure("page_mock", tabId=tab, action="set", url="/items", body="[]")
+        check(name + ": a mock can't be set over a replay", "replaying" in said(busy), busy)
+        backend.start()
+        check(name + ": a server that is back isn't asked", board(tab, "one") == ["one"] and len(backend.asked) == asked, backend.asked[asked:])
+        stopped = agent.value("page_recording", tabId=tab, action="stop")
+        check(name + ": stop tells how it went", stopped["status"] == "stopped" and stopped["answered"] >= 4 and len(stopped["mismatches"]) == 1, stopped)
+        check(name + ": and the page is back on its server", board(tab, "two") == ["two"] and js(tab, "live.constructor === WebSocket && String(WebSocket)") ==
+              "function WebSocket() { [native code] }", js(tab, "[shown(), String(WebSocket)]"))
+        return tab, backend, saved["recording"]
+
     # A document-start script, with DevTools closed.
     start_tab = start_scripts("start script")
     broken = agent.failure("page_init_script", tabId=start_tab, action="add", script="window.a = ")
@@ -273,20 +401,50 @@ try:
     check("no match says so", "No button \"Delete\"" in said(none), none)
     by_name("locator, windowless", windowless=True)
 
+    # A dashboard recorded, then played back without its server.
+    board_tab, backend, recording = replays("replay")
+    agent.value("page_recording", tabId=board_tab, action="start")
+    board(board_tab, "two")
+    plain = agent.value("page_recording", tabId=board_tab, action="stop")
+    check("without payloads the files hold none, and can't be played", '"text"' not in Path(plain["har"]).read_text() + Path(plain["sockets"]).read_text()
+          and "payloads" in plain["replay"] and "payloads" in said(agent.failure("page_recording", tabId=board_tab, action="replay", recording=plain["recording"])), plain)
+    wrong = agent.failure("page_recording", tabId=start_tab, action="replay", recording=recording)
+    check("a recording plays on its own address only", "is of " + backend.url in said(wrong), wrong)
+    other = Client("third-agent")
+    other.value("page_recording", tabId=board_tab, action="replay", recording=recording)
+    refused = agent.failure("page_recording", tabId=board_tab, action="stop")
+    check("another agent's replay can't be stopped", "Another agent" in said(refused), refused)
+    check("and it plays for everyone on the tab", board(board_tab, "one") == ["one"])
+    other.close()
+    eventually(lambda: agent.value("page_recording", tabId=board_tab, action="status")["status"] == "idle")
+    check("a replay goes with its agent's connection", board(board_tab, "two") == ["two"])
+    agent.value("page_recording", tabId=board_tab, action="replay", recording=recording)
+    go(board_tab, url + "/start", "Start ready")
+    check("a replay never holds the tab: another address opens and ends it",
+          agent.value("page_recording", tabId=board_tab, action="status")["status"] == "idle")
+    replays("replay, windowless", windowless=True)
+
     # The same with DevTools open on the tab, as a developer has it.
-    agent.value("tab_show", tabId=form_tab)
-    command("cra://action/devTools")
+    def logged(line):
+        return line in (folder / "browser.log").read_text(errors="replace") + "".join(
+            path.read_text(errors="replace") for path in profile.glob("*.log"))
 
     def devtools_open():
         command("cra://debug?devToolsShown=local")
         time.sleep(1)
-        return "devtools local: windows=0 open=1" in (folder / "browser.log").read_text(errors="replace") + "".join(
-            path.read_text(errors="replace") for path in profile.glob("*.log"))
+        return logged("devtools local: windows=0 open=1")
 
+    # DevTools opens on the tab that's on screen, and tab_show answers a moment before that's this one.
+    agent.value("tab_show", tabId=form_tab)
+    eventually(lambda: logged("tab " + form_tab[:8].upper() + " shown:"))
+    command("cra://action/devTools")
     eventually(devtools_open, timeout=40)
     go(form_tab, url + "/start?devtools", "Start ready")
     start_scripts_in(form_tab, "start script, DevTools open")
     by_name_in(form_tab, "locator, DevTools open")
+    backend = Backend()
+    go(form_tab, backend.url + "/", "Board ready")
+    replays_in(form_tab, "replay, DevTools open", backend)
     agent.close()
     print("ALL " + str(len(checks)) + " CHECKS PASSED", flush=True)
 finally:

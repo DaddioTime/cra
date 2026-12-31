@@ -319,6 +319,13 @@ public enum MCPAgentPresence {
             case "remove": return site.map { L10n.tr("\(agent) is removing a start script on \($0)") } ?? L10n.tr("\(agent) is removing a start script")
             default: return site.map { L10n.tr("\(agent) is adding a start script on \($0)") } ?? L10n.tr("\(agent) is adding a start script")
             }
+        case "page_recording":
+            switch arguments["action"] as? String {
+            case "start": return site.map { L10n.tr("\(agent) is recording requests on \($0)") } ?? L10n.tr("\(agent) is recording requests")
+            case "stop": return site.map { L10n.tr("\(agent) is ending a recording on \($0)") } ?? L10n.tr("\(agent) is ending a recording")
+            case "replay": return site.map { L10n.tr("\(agent) is replaying a recording on \($0)") } ?? L10n.tr("\(agent) is replaying a recording")
+            default: return site.map { L10n.tr("\(agent) is checking a recording on \($0)") } ?? L10n.tr("\(agent) is checking a recording")
+            }
         case "browser_headers":
             switch arguments["action"] as? String {
             case "list": return L10n.tr("\(agent) is checking browser header rules")

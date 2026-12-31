@@ -380,6 +380,7 @@ MCPOnDemand.swift	MCPUnanswered.takeBack(_:)	MCPUnanswered shows none of what it
 MCPOpenInView.swift	MCPOpenInView.open(windowless:select:clean:activate:showsWork:behind:)	reads or writes files
 MCPPeerIdentity.swift	MCPPeerIdentity.deletedBridge(selfIdentity:kernel:signature:codeDirectoryHash:certificateTeam:)	no input it takes was found
 MCPProtocol.swift	MCPProtocol.windowlessRefusal(owner:owners:)	generic (some)
+MCPRecording.swift	MCPRecorder.event(_:_:)	uses the network
 MCPReferences.swift	MCPReferenceLabels.record(_:role:name:)	MCPReferenceLabels shows none of what it holds
 MCPReferences.swift	MCPReferenceLabels.refresh(document:references:)	MCPReferenceLabels shows none of what it holds
 MCPReferences.swift	MCPReferenceLabels.subscript(_:)	a subscript of a class
@@ -398,6 +399,8 @@ MCPReplProcess.swift	MCPReplProcess.sampleFootprintBytes()	MCPReplProcess is a c
 MCPReplProcess.swift	MCPReplProcess.sendKill()	MCPReplProcess is a class
 MCPReplProcess.swift	MCPReplProcess.start()	MCPReplProcess is a class
 MCPReplProcess.swift	MCPReplProcess.tryBeginCommit()	MCPReplProcess is a class
+MCPReplay.swift	MCPReplay.payload(status:)	no input it takes was found
+MCPReplay.swift	MCPReplay.socketScript()	no input it takes was found
 MCPRequestURLMap.swift	MCPRequestURLMap.subscript(_:)	a subscript of a class
 MCPScreenshot.swift	MCPScreenshot.captureGuarded(expectedDocument:currentDocument:expectedViewport:currentViewport:capture:onCaptureFailure:finish:)	waits for something (async)
 MCPScreenshot.swift	MCPScreenshot.plan(rect:dpr:options:)	Result has no written form here

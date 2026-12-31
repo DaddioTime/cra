@@ -281,6 +281,7 @@ extension's frame inside a page (a password manager's menu) are refused too.
 | `page_evaluate` | JavaScript, only with **Let agents run JavaScript in pages** on (off by default) |
 | `page_mock` | Mock or fail matching HTTP(S) requests on a loopback tab without hitting the network, only with **Let agents run JavaScript in pages** on (off by default) |
 | `page_init_script` | Run a script before the page's own on every load of a local page, only with **Let agents run JavaScript in pages** on (off by default) |
+| `page_recording` | Record what a local page gets from its server, and play it back without the server, only with **Let agents run JavaScript in pages** on (off by default) |
 | `tab_handoff` | Hand a `handoffCapable` windowless page to the user in a non-focus-stealing Little Window (`start`), poll read-only state (`status`), wait up to `timeoutMs` (`wait`, 1,000–120,000 ms, default 30,000 ms), consume explicit user return once (`resume`), or cancel and destroy it (`cancel`); requires a persistent MCP connection |
 | `browser_headers` | Inject, override, or remove HTTP request and/or response headers on the calling session's attached tabs via in-memory session rules (clears on session end, Take Over, or Abort), only with **Let agents run JavaScript in pages** on (off by default) |
 | `browser_repl` | Run bounded async JavaScript in a sandboxed `CraPluginHost` helper to orchestrate allowed Cra tools via `cra.<tool>(args)`, `cra.sleep`, `cra.help([tool])`, `args`, and per-session in-memory `state`, only with **Let agents automate multiple browser actions** on (off by default) |
@@ -838,6 +839,40 @@ run JavaScript in pages** or **Allow local agents to control Cra** is turned off
 script checks the address itself too, so it never runs on the first load of another site. The page that is open keeps what
 the script already did until it loads again.
 
+### Recording and replay
+
+`page_recording` keeps what a local page (`http` or `https` on `localhost`, `127.0.0.1` or `[::1]`) gets from its
+server, and plays it back without the server, only while **Settings ▸ AI ▸ Agents ▸ Let agents run JavaScript in
+pages** is on (off by default; hidden from `tools/list` and refused while off). Use it to see the same responses,
+messages and disconnects run after run.
+
+- **`start`**: records from now on; reload with `page_history` to record the page from its start. Only requests to
+  the page's own address, and WebSockets on this Mac at any port. It keeps metadata only; `payloads=true` keeps
+  bodies and messages too, which a replay needs.
+- **`events`**: what happened so far (`http`, `http_failed`, `message` from an event stream, `socket_open`,
+  `socket_sent`, `socket_received`, `socket_error`, `socket_close`), 100 at a time after `sinceId`. The last 1,000
+  are kept; `droppedEvents` counts the ones that went before they were read.
+- **`stop`**: saves the recording and returns its `recording` id and two files in the profile's private `mcp-exports`
+  folder: a HAR 1.2 file with the requests, and `.sockets.json` with the WebSockets, which HAR has no place for.
+  `dropped` counts what isn't in it, by reason. A recording that isn't stopped isn't saved.
+- **`replay`**: answers the page from `recording`; reload to load the page from it. A request is matched by method,
+  address and, when there are several, body; the same one again gets the next recorded answer, then the last. With
+  `strict` (the default) anything else fails, other sites' files included; `strict=false` lets it through to the
+  network. Both list it in `mismatches`. A WebSocket gets the recorded messages in order and at their pace, each part
+  after the page has sent as many messages as it had then.
+- **`status`** tells how either is going, and **`stop`** ends a replay with its mismatches and gives the page its
+  network back.
+
+Everything saved has gone through the redaction `page_network` uses: cookies and credentials are taken out of headers,
+addresses, JSON, forms and text, so a page that needs one of them sees `…` in a replay. Scripts, styles, pictures and
+fonts are kept as they are. Binary messages and other binary bodies are counted, not kept. A recording holds at most 500
+requests, 2,000 WebSocket events, 1 MiB a body and 16 MiB in all.
+
+One recording or replay runs on a tab at a time, and `page_mock` rules and a replay can't be on together. Both
+end, unsaved, when the tab closes or sleeps, on **Take Over** or a handoff, when the JavaScript switch or **Allow
+local agents to control Cra** is turned off, and when the agent disconnects. A replay also ends when the tab goes to
+another address; a recording stops there and can still be saved.
+
 ### Request mocking
 
 `page_mock` intercepts matching HTTP(S) requests on a loopback tab (`localhost`, `127.0.0.1`, or
@@ -878,8 +913,8 @@ pages** off, forgetting or denying the agent, or when the client's MCP session d
 
 `browser_repl` runs an async JavaScript body (`code`, 1–65,536 UTF-8 bytes) inside an isolated, sandboxed `CraPluginHost --mcp-repl` JavaScriptCore helper process so an agent can chain multiple Cra tool calls, loops, retries, filtering and cross-tab logic in a single MCP round trip:
 
-- **Gate & composite permissions**: requires **Settings ▸ AI ▸ Agents ▸ Let agents automate multiple browser actions** (`allowsRepl` in `mcp.json`, off by default; hidden from `tools/list` and refused while off). For automated tests, `-mcpAllowsRepl YES` enables it for that run without persisting `allowsRepl: true` to `mcp.json`, and turning the switch off in Settings revokes it immediately. Every inner tool call still enforces Cra's live Settings gates (`allowsScripts` for `page_evaluate`, `page_mock`, `page_init_script`, `browser_headers`, and `page_network` with `body=true`; `allowsHistory` for `history_search`), **Profiles agents can access**, per-tab leases, and active dialog or handoff locks — turning REPL on never bypasses those switches. Your agent program sees one tool, though: if it asks you per tool, or you blocked single Cra tools there, allowing `browser_repl` allows all the tools below.
-- **Curated allowlist & exclusions**: exposes 39 browser tools on a frozen `cra` object (`cra.<tool>(args)` and `cra.callRaw(tool, args)`) — including tabs, sidebar folders, page reads/input/network/styles, exports (`page_screenshot`, `page_pdf`, `page_download`/`download_*`), and gated tools when enabled — plus `cra.sleep(ms)` and `cra.help([tool])` (`cra.help()` returns a compact catalog; `cra.help("tool_name")` returns that tool's metadata object including its full `inputSchema`). Excludes recursive `browser_repl`, `page_batch`, `tab_handoff`, and `page_upload` (preventing silent local-file upload past per-tool client prompts). Any unknown or newly added tool is denied by default.
+- **Gate & composite permissions**: requires **Settings ▸ AI ▸ Agents ▸ Let agents automate multiple browser actions** (`allowsRepl` in `mcp.json`, off by default; hidden from `tools/list` and refused while off). For automated tests, `-mcpAllowsRepl YES` enables it for that run without persisting `allowsRepl: true` to `mcp.json`, and turning the switch off in Settings revokes it immediately. Every inner tool call still enforces Cra's live Settings gates (`allowsScripts` for `page_evaluate`, `page_mock`, `page_init_script`, `page_recording`, `browser_headers`, and `page_network` with `body=true`; `allowsHistory` for `history_search`), **Profiles agents can access**, per-tab leases, and active dialog or handoff locks — turning REPL on never bypasses those switches. Your agent program sees one tool, though: if it asks you per tool, or you blocked single Cra tools there, allowing `browser_repl` allows all the tools below.
+- **Curated allowlist & exclusions**: exposes 40 browser tools on a frozen `cra` object (`cra.<tool>(args)` and `cra.callRaw(tool, args)`) — including tabs, sidebar folders, page reads/input/network/styles, exports (`page_screenshot`, `page_pdf`, `page_download`/`download_*`), and gated tools when enabled — plus `cra.sleep(ms)` and `cra.help([tool])` (`cra.help()` returns a compact catalog; `cra.help("tool_name")` returns that tool's metadata object including its full `inputSchema`). Excludes recursive `browser_repl`, `page_batch`, `tab_handoff`, and `page_upload` (preventing silent local-file upload past per-tool client prompts). Any unknown or newly added tool is denied by default.
 - **Sandboxed helper & resource bounds**: `CraPluginHost --mcp-repl` enters macOS `sandbox_init("(version 1)(deny default)")`, removes `WebAssembly`, and watches its parent PID via `kqueue`. The Seatbelt sandbox isolates the helper process itself; permitted subcalls still execute inside Cra with your signed-in session (up to 200 combined tool and `cra.sleep` calls per invocation). Each run is bounded to `args` <= 64 KiB (plain JSON object, depth <= 32), `timeoutMs` 1,000–120,000 ms (default 30,000 ms), 4 concurrent subcalls per run (16 global), 1 active run per session, 4 global helpers, and a 128 MiB sampled memory footprint. A single tool result over 1 MiB, or several waiting at once beyond 2 MiB, fails that call with `result_too_large` (the call itself ran); a script that receives more than 8 MiB in all ends with `ipc_limit_exceeded`. Inline `page_screenshot` subcalls keep raw base64 off the helper IPC channel (see **Returning screenshots** below), while `saveToFile: true` writes large captures directly to `mcp-exports`.
 - **Returning screenshots**: calling `cra.page_screenshot({ tabId, ... })` without `saveToFile: true` stores the encoded image in Cra's run-scoped in-memory image store (up to 8 images and 4 MiB of base64 data per run, never written to disk or stored in `state`) and returns a lightweight handle `{ imageId, mimeType, base64Bytes, ... }` preserving screenshot metadata (`width`, `height`, `scale`, `format`, without raw base64 `data`). Simply return handles anywhere in the script's return value (for example `return await cra.page_screenshot({ tabId })` or `return { summary, shots: [a, b] }`) to attach them as native MCP `image` content blocks alongside the JSON text reply; unreferenced screenshots taken during the run are not attached. Cra traverses the returned value deterministically (arrays in index order, object properties in sorted key order), deduplicates repeated handles preserving first-seen order, attaches up to 4 unique images, and greedily fits each image within the 1 MiB MCP response envelope — keeping `isError: false` and committing `state` even when later images do not fit. Handles carry unique per-run IDs and expire when the run finishes (never reusable via `state` across runs). Any omitted handles are listed in the JSON text part under `omittedImages` (`[{ imageId, reason, message }]`, capped at 16 entries with optional `omittedImagesTotal`) with `reason` `"limit_exceeded"` (beyond 4 images), `"envelope_limit"` (would exceed the 1 MiB MCP response limit), or `"unknown_handle"` (stale handle from an earlier run or fabricated handle). Pass `saveToFile: true` inside `browser_repl` to write full-size screenshots to `mcp-exports` without creating a handle or attaching an inline `image` block.
 - **In-memory `state` & CLI session sharing**: `state` is a mutable plain-JSON object (<= 256 KiB, depth <= 32) persisted in memory per MCP session (never written to disk; up to 32 live sessions). Pass `reset=true` to clear `state` before running; failed, timed-out, cancelled, or permission-revoked runs do not commit updated `state`. `cra` CLI invocations share `state` across commands in the same named kept session (`--session NAME`, `--keep S`) until the session closes, expires, or is stopped.
@@ -1086,7 +1121,7 @@ screenshots, and Chromium doesn't let a password be
 copied. A script can read them, though: a click in a login form makes Chromium fill a saved
 password, and JavaScript on the page can then read it; request/response bodies and response or
 header overrides carry similar access. That is why **Settings ▸ AI ▸ Agents ▸ Let agents run
-JavaScript in pages** (off by default) gates `page_evaluate`, `page_mock`, `page_init_script`, `browser_headers` (all
+JavaScript in pages** (off by default) gates `page_evaluate`, `page_mock`, `page_init_script`, `page_recording`, `browser_headers` (all
 hidden from `tools/list` and refused while off) and `page_network` with `body=true` (refused while
 off). **Settings ▸ AI ▸ Agents ▸ Let agents automate multiple browser actions** (`allowsRepl`, off by
 default) separately gates `browser_repl` (hidden from `tools/list` and refused while off); inner
