@@ -16,6 +16,35 @@ class AddressFieldEditor: NSTextView {
         if part != word { setSelectedRange(part) }
     }
 
+    // Home and End scroll a document by default. Remap them to single-line caret moves when no IME composition is
+    // active, so all address fields move the caret and End can accept an inline completion.
+    override func doCommand(by selector: Selector) {
+        if let remapped = AddressFieldNavigation.remappedCommand(
+            selector: NSStringFromSelector(selector),
+            hasMarkedText: hasMarkedText()
+        ) {
+            super.doCommand(by: NSSelectorFromString(remapped))
+            return
+        }
+        super.doCommand(by: selector)
+    }
+
+    // Intercept standard line/document navigation shortcuts while this editor holds focus so MainMenu cannot steal
+    // ⇧⌘↑/⇧⌘↓ (splits), ⇧⌃E (New Easel), or rebound ⌘←/⌘→ (Go Back/Forward) before AppKit's text bindings run.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if window?.firstResponder === self,
+           event.type == .keyDown,
+           AddressFieldNavigation.isNavigationKeyEquivalent(
+               keyCode: event.keyCode,
+               characters: event.charactersIgnoringModifiers,
+               modifiers: event.modifierFlags.rawValue
+           ) {
+            keyDown(with: event)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
     // ⌥← and ⌥→ stop at each part of a host, as a double-click picks one part (#3159). AppKit moves first, so its own
     // rules hold (the direction of the text, which end of a selection is held); then the caret goes back to the period
     // it passed, if any.

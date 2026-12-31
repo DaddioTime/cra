@@ -3173,6 +3173,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // stay its own.
             guard let self, event.modifierFlags.intersection([.command, .control]).isEmpty == false,
                   let window = event.overlayOrWindow else { return event }
+            // Native text fields embedded in CraWindow (Home search, docked sidebar address, toolbar address) keep
+            // standard line/document navigation keys instead of running Go Back/Forward, splits, or New Easel.
+            if window.firstResponder is NSText,
+               AddressFieldNavigation.isNavigationKeyEquivalent(
+                   keyCode: event.keyCode,
+                   characters: event.charactersIgnoringModifiers,
+                   modifiers: event.modifierFlags.rawValue
+               ) {
+                return event
+            }
             // The command bar keeps editing keys (⌘A, ⌘Z…). A pin shortcut leaves the bar for that tab.
             // ⌘W goes to the bar's window. With no tab the File menu hides Close Tab and the panel has
             // no close button of its own, so ⌘W went nowhere (#644).
