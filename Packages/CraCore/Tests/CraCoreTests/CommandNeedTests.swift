@@ -36,4 +36,10 @@ import Testing
     func otherCommandsAreAlwaysOffered(id: String) {
         #expect(canAct(id, with: []))
     }
+
+    /// Unload Other Tabs (Discussion #1308) is offered while a tab out of sight has a page to close.
+    @Test func unloadOtherTabsNeedsALoadedTabOutOfSight() {
+        #expect(canAct("unloadOtherTabs", with: [.loadedTabBehind]))
+        #expect(!canAct("unloadOtherTabs", with: Set(CommandNeed.allCases).subtracting([.loadedTabBehind])))
+    }
 }

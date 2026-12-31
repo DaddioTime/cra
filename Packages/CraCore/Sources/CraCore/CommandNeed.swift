@@ -16,6 +16,8 @@ public enum CommandNeed: CaseIterable, Sendable {
     case page
     /// A group around the selected tab that Close Group would close.
     case group
+    /// A tab out of sight whose page is loaded and free to close (Unload Other Tabs).
+    case loadedTabBehind
     /// Archived tabs.
     case archive
     /// An open Little Window.
@@ -36,6 +38,7 @@ public enum CommandNeed: CaseIterable, Sendable {
         case "addSplitView", "addRightSplit", "addBottomSplit", "unloadTab", "readerMode": .tab
         case "copyURLQuote", "savePageAs", "captureFullPage", "capturePortrait", "share", "installApp": .page
         case "closeGroup": .group
+        case "unloadOtherTabs": .loadedTabBehind
         case "clearArchive": .archive
         case "closeLittleWindows": .littleWindow
         case "joinNextMeeting": .meeting

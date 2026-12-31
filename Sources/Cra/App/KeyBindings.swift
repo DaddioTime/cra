@@ -455,6 +455,8 @@ extension KeyBindingRegistry {
             KeyAction(id: "unloadTab", name: L10n.key("Unload Tab"), section: .none, shortcuts: [],
                       triggers: ["unload", "sleep", "free memory", "discard"]),
             // Not in Arc (#438): pauses what plays in every loaded page; also AppleScript's `pause media`.
+            KeyAction(id: "unloadOtherTabs", name: L10n.key("Unload Other Tabs"), section: .none, shortcuts: [],
+                      triggers: ["unload all", "sleep", "free memory", "discard"]),
             KeyAction(id: "pauseAllMedia", name: L10n.key("Pause All Media"), section: .none, shortcuts: [],
                       triggers: ["pause", "pause all", "stop music", "stop video", "media", "silence"]),
             KeyAction(id: "resetSpaceTabs", name: L10n.key("Reset all tabs in this Space"), section: .tabs, shortcuts: [], triggers: ["reset all", "reset pinned"]),

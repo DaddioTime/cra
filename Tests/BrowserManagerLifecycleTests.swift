@@ -625,6 +625,7 @@ enum BrowserManagerLifecycleTests {
         await keepActiveSitesCase()
         await sleepClockCase()
         await pressureSweepCase()
+        await unloadOthersCase()
         await discardCase()
         await failedPageSleepsWithoutItsErrorTitleCase()
         pageHistoryUnchangedCase()
@@ -3752,6 +3753,51 @@ enum BrowserManagerLifecycleTests {
         expect(ids.map { asleep(manager, $0) } == [false, true, true, true, false, false], "the 3 pages are discarded")
         manager.sleepIdleTabs(.memoryPressure(.warning))
         expect(probed()[4] && !probed()[5], "the next sweep takes the next page, not one left 4 minutes ago")
+        manager.closeAll()
+    }
+
+    /// Unload Other Tabs (Discussion #1308): every hidden tab's page is asked, however lately it was used, 16 at a time.
+    /// Sound, a call, typed text and a page that would ask "Leave site?" keep theirs; leave to notify doesn't.
+    @MainActor
+    private static func unloadOthersCase() async {
+        let clock = ManualScheduler()
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let ids = (0..<20).map { store.createTab(url: "https://example.test/other\($0)").id }
+        let runtimes = ids.map { manager.ensureRuntime(for: $0)! }
+        manager.show(ids[19], focus: false)
+        for (n, rt) in runtimes.dropLast().enumerated() { rt.hiddenAt = clock.now.addingTimeInterval(Double(n) - 30) }
+        runtimes[18].browser.isCapturingMedia = true
+        // Refused the clock a moment ago: that wait is the clock's.
+        runtimes[0].sleepProbeAfter = clock.now.addingTimeInterval(600)
+        let tabs = manager.tabsToUnload()
+        expect(tabs == Array(ids[0..<18]), "every tab but the one on screen and the one recording, the ones used last too")
+        func probed() -> Int { runtimes.count { rt in rt.browser.replies.contains { $0.method == isolatedProbe } } }
+        manager.unloadOthers(tabs)
+        expect(probed() == 16, "16 pages are asked at first, not \(probed())")
+        clock.advance(by: TabSleepPolicy.unloadOthersInterval)
+        expect(probed() == 18, "then the rest")
+        func answer(_ n: Int, typed: String = "", leaving: String = "", reasons: String = "[]") async {
+            let browser = runtimes[n].browser
+            browser.reply(to: isolatedProbe, with: #"{"result":{"type":"string","value":"\#(typed)"}}"#)
+            await drainMainQueue()
+            // A page that has text, or was shown meanwhile, isn't asked more.
+            guard browser.replies.contains(where: { $0.method == "Runtime.evaluate" }) else { return }
+            browser.reply(to: "Runtime.evaluate", with: #"{"result":{"type":"string","value":"\#(leaving)"}}"#)
+            await drainMainQueue()
+            guard leaving.isEmpty else { return }
+            await finishSleep(browser, reasons: #"{"reasons":\#(reasons)}"#)
+        }
+        await answer(0)
+        await answer(1, typed: "typed")
+        await answer(2, leaving: "stay")
+        await answer(3, reasons: #"["has an active WebRTC connection"]"#)
+        await answer(4, reasons: #"["has notification permission"]"#)
+        manager.show(ids[5], focus: false)
+        await answer(5)
+        await answer(17)
+        expect([0, 1, 2, 3, 4, 5, 17, 18, 19].map { asleep(manager, ids[$0]) } == [true, false, false, false, true, false, true, false, false],
+               "text, unsaved work, a call, a tab shown meanwhile and a recording stay; a site that may notify goes")
         manager.closeAll()
     }
 

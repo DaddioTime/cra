@@ -276,6 +276,12 @@ extension MCPServer {
     /// Whether an agent works in the tab `id` now.
     func works(in id: UUID) -> Bool { workingState.contains(tab: id) }
 
+    /// Whether an agent's work in the tab `id` would be lost with its page: it works there, or a file is on its way.
+    func isUsing(_ id: UUID) -> Bool {
+        works(in: id) || busyTabs[id] != nil || (batchTabs[id] ?? 0) > 0
+            || transfers[id]?.hasRunningDownloads == true || transfers[id]?.hasRunningUploads == true
+    }
+
     /// Whether an activation request for `id` (or a pop-up spawned by an off-screen agent tab) stays behind instead of
     /// selecting the tab or bringing Cra forward (MCPOpenInView.keepsActivationBehind).
     func keepsActivationBehind(_ id: UUID, onScreen: (UUID) -> Bool, opener: (UUID) -> UUID?) -> Bool {

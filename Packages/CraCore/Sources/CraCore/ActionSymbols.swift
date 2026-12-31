@@ -123,6 +123,7 @@ public enum ActionSymbols {
         "newTabInGroup": "plus",
         "resetTab": "arrow.backward.to.line",
         "unloadTab": "moon.zzz",
+        "unloadOtherTabs": "moon.zzz.fill",
         "pauseAllMedia": "pause.fill",
         "collapseAllFolders": "chevron.right",
         "expandAllFolders": "chevron.down",

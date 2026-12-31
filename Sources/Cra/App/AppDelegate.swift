@@ -1008,6 +1008,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         sweepForMemoryPressure(pressure)
     }
 
+    /// Every window's loaded tabs that Unload Other Tabs would ask: none on screen in any window, and none an agent is using.
+    private func otherTabsToUnload() -> [(browsers: BrowserManager, tabs: [UUID])] {
+        let shown = Set(mainWindows.flatMap(\.browsers.onScreenTabIDs))
+        return mainWindows.map { w in
+            (w.browsers, w.browsers.tabsToUnload().filter { !shown.contains($0) && !MCPServer.shared.isUsing($0) })
+        }
+    }
+
+    /// Unload Other Tabs (Discussion #1308, TabSleepPolicy.unloadOthers): the pages of every window's other tabs.
+    private func unloadOtherTabs() {
+        let windows = otherTabsToUnload()
+        CraLog.note("unload other tabs: asks \(windows.reduce(0) { $0 + $1.tabs.count }) pages")
+        for w in windows { w.browsers.unloadOthers(w.tabs) }
+    }
+
     private func agentPressure(_ pressure: PerfSystemSample.Pressure) -> MCPAgentTabReclaim.Pressure {
         switch pressure {
         case .normal, .unknown: return .normal
@@ -3103,6 +3118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case .tab: keyLittleWindow == nil && store.selectedTabID != nil
         case .page: keyLittleWindow.map(\.hasPage) ?? (store.selectedTabID != nil)
         case .group: keyLittleWindow == nil && store.selectedTabID.flatMap { store.groupToClose(with: $0) } != nil
+        case .loadedTabBehind: !otherTabsToUnload().allSatisfy(\.tabs.isEmpty)
         case .archive: !store.archive.isEmpty
         case .littleWindow: !littleWindows.isEmpty
         case .meeting: LiveCalendarClient.shared.nextCall()?.meetingURL != nil
@@ -3827,6 +3843,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         // Every page in every window, whichever window is key (#438).
         if id == "pauseAllMedia" { pauseAllMediaFromCommand(); return }
+        if id == "unloadOtherTabs" { unloadOtherTabs(); return }
         // A key Little Window takes the page/window actions first (⌘W, ⌘L, ⌘R…).
         if let little = keyLittleWindow, little.handle(action: id) { return }
         if waitsForUnlock(id) { return NSSound.beep() }
