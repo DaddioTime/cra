@@ -5,13 +5,15 @@ import re
 
 TEXT = r'"((?:[^"\\\n]|\\.)*)"'
 MOST_PLACES, MOST_FUNCTIONS = 8, 3
+# A path of only this is the home folder to macOS 26 and a file of that name to 27: macOS's answer, not Cra's.
+MACOS_OWN = {"~"}
 
 
 def table_words(code):
     """The texts a table or a `case` is looked up by: the keys of a dictionary, what's in a list or a set, a switch's words."""
     code = re.sub(r"(?m)//(?![^\n]*\").*$", "", code)
     out = re.findall(TEXT + r"(?=\s*[:,\]])", code)
-    return sorted({w for w in map(plain, out) if w and len(w) <= 60})
+    return sorted({w for w in map(plain, out) if w and len(w) <= 60} - MACOS_OWN)
 
 
 def plain(text):

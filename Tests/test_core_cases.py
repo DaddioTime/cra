@@ -242,6 +242,9 @@ class WordTests(unittest.TestCase):
         self.assertLessEqual({"print", "find", "\u2318", "opt", "\t"}, set(words.table_words(self.CODE)))
         self.assertNotIn("a", words.table_words(self.CODE))
 
+    def test_a_lone_tilde_is_left_to_macos(self):
+        self.assertEqual(words.table_words('["~", "~1p"]'), ["~1p"])
+
     def test_nonsense_keeps_the_marks_of_the_word(self):
         self.assertEqual(words.nonsense("~first-Party"), "~qqqqq-Qqqqq")
         self.assertNotEqual(words.nonsense("\u2318"), words.nonsense("\u2318", "w"))
