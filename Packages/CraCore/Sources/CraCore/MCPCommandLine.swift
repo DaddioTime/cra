@@ -1283,7 +1283,7 @@ public enum MCPCommandLine {
         - Long text or JSON goes on stdin: `\(c) page_fill -` reads one JSON object.
         - `tab_open windowless=true` makes a hidden page outside the sidebar (needed for `page_download`).
         - Act, then `page_wait event=console` (response, dialog, download, closed).
-        - `page_console`/`page_network` show logs/requests; `page_mock` (loopback HTTP(S)) and `browser_headers` require
+        - `page_console`/`page_network` show logs/requests; `page_mock`, `page_init_script` and `browser_headers` require
           Settings ▸ AI ▸ Agents ▸ Let agents run JavaScript in pages.
 
         ## Sessions

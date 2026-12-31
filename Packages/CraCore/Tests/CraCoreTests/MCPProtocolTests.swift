@@ -295,7 +295,7 @@ struct MCPProtocolTests {
         #expect((networkTool["description"] as? String)?.contains("tab_open") == true && (networkTool["description"] as? String)?.contains("page_navigate") == true)
         #expect(MCPProtocol.validate(name: "tab_show", arguments: ["tabId": "id", "activate": true]))
         #expect(MCPProtocol.readTools.contains("page_console") && MCPProtocol.readTools.contains("page_styles") && MCPProtocol.readTools.contains("tabs_search") && !MCPProtocol.readTools.contains("page_dialog") && !MCPProtocol.readTools.contains("page_mock"))
-        #expect(MCPProtocol.tools.count == 42)
+        #expect(MCPProtocol.tools.count == 43)
         let searchTool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "tabs_search" })
         let annotations = try #require(searchTool["annotations"] as? [String: Bool])
         #expect(annotations["readOnlyHint"] == true && annotations["destructiveHint"] == false)
@@ -741,6 +741,8 @@ struct MCPProtocolTests {
                 return ["tabId": "id", "action": action]
             case "browser_headers":
                 return ["action": "set", "domains": ["example.com"], "requestHeaders": ["X-Test": "1"]]
+            case "page_init_script":
+                return ["tabId": "id", "action": key == "script" ? "add" : key == "id" ? "remove" : "list"]
             case "browser_repl":
                 return ["code": "return 1;"]
             case "page_wait" where key == "match":
@@ -920,9 +922,10 @@ struct MCPProtocolTests {
         let defaultResponse = MCPProtocol.result(id: 1, value: ["tools": defaultTools])
         let defaultData = try MCPProtocol.encodeReply(defaultResponse)
 
-        #expect(MCPProtocol.tools.count == 42)
+        #expect(MCPProtocol.tools.count == 43)
         #expect(defaultTools.count == 37)
-        #expect(fullData.count <= 34_000, "tools/list full wire size \(fullData.count) B exceeds 34,000 B budget")
+        // 34,000 until page_init_script (#3221), which only agents whose user turned the JavaScript switch on are sent.
+        #expect(fullData.count <= 35_500, "tools/list full wire size \(fullData.count) B exceeds 35,500 B budget")
         #expect(defaultData.count <= 30_000, "tools/list default wire size \(defaultData.count) B exceeds 30,000 B budget")
 
         let compactTools = MCPProtocol.tools.filter { $0["name"] as? String == "browser_repl" }

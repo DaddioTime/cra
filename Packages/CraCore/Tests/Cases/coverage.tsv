@@ -349,9 +349,14 @@ MCPHandoff.swift	MCPHandoffWaiterRegistry.takeAll()	MCPHandoffWaiterRegistry sho
 MCPHandoff.swift	MCPHandoffWaiterRegistry.takeForClient(_:)	MCPHandoffWaiterRegistry shows none of what it holds
 MCPHandoff.swift	MCPHandoffWaiterRegistry.takeForOwner(_:)	MCPHandoffWaiterRegistry shows none of what it holds
 MCPHandoff.swift	MCPHandoffWaiterRegistry.takeForTab(_:)	MCPHandoffWaiterRegistry shows none of what it holds
+MCPInitScript.swift	MCPInitScriptStore.add(script:tabURL:ownerID:)	Result has no written form here
+MCPInitScript.swift	MCPInitScriptStore.remove(id:ownerID:)	Result has no written form here
 MCPInputPlan.swift	MCPInputPlan.ContextMenuSuppressionTracker.activeCount	a generic type
 MCPInputPlan.swift	MCPInputPlan.ContextMenuSuppressionTracker.arm(for:)	part of a generic type
 MCPInputPlan.swift	MCPInputPlan.ContextMenuSuppressionTracker.shouldClear(token:for:)	part of a generic type
+MCPLocator.swift	MCPLocator.find(in:)	no input it takes was found
+MCPLocator.swift	MCPLocator.matches(role:name:)	no input it takes was found
+MCPLocator.swift	MCPLocator.message(_:timeoutMs:)	no input it takes was found
 MCPMock.swift	MCPMockStore.clear(arguments:tabURL:)	Result has no written form here
 MCPMock.swift	MCPMockStore.set(arguments:tabURL:ownerID:)	Result has no written form here
 MCPNetwork.swift	MCPNetworkLog.DetailPlan.buildPayload(allowsScripts:includeBody:fetchedRequestPostData:requestBodyFetchFailed:fetchedResponseBody:responseBodyFetchFailed:)	MCPNetworkLog.DetailPlan has no public initializer

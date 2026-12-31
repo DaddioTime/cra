@@ -313,6 +313,12 @@ public enum MCPAgentPresence {
             case "clear": return site.map { L10n.tr("\(agent) is clearing mocks on \($0)") } ?? L10n.tr("\(agent) is clearing mocks")
             default: return site.map { L10n.tr("\(agent) is mocking requests on \($0)") } ?? L10n.tr("\(agent) is mocking requests")
             }
+        case "page_init_script":
+            switch arguments["action"] as? String {
+            case "list": return site.map { L10n.tr("\(agent) is checking start scripts on \($0)") } ?? L10n.tr("\(agent) is checking start scripts")
+            case "remove": return site.map { L10n.tr("\(agent) is removing a start script on \($0)") } ?? L10n.tr("\(agent) is removing a start script")
+            default: return site.map { L10n.tr("\(agent) is adding a start script on \($0)") } ?? L10n.tr("\(agent) is adding a start script")
+            }
         case "browser_headers":
             switch arguments["action"] as? String {
             case "list": return L10n.tr("\(agent) is checking browser header rules")
