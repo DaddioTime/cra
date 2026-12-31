@@ -31,6 +31,7 @@ enum CommandBarIndexTests {
         crasOwnEnginesTakeTab()
         customSearchEnginesTakeTab()
         changedSiteShortcutTakesTab()
+        anAddedAmazonWinsOverTheBuiltInOne()
         dynamicAliasKeepsItsArgumentSeparator()
         oneWordHostFollowsTheProfilesHistory()
         siteSearchSeedWaitsForTheRows()
@@ -522,6 +523,30 @@ enum CommandBarIndexTests {
         check(search() == "https://www.amazon.de/s?k=lamp", "changed, it searches amazon.de")
         store.settings.siteSearchAddresses["amazon.com"] = nil
         check(search() == "https://www.amazon.com/s?k=lamp", "reset, it searches amazon.com again")
+        withExtendedLifetime(bindings) {}
+    }
+
+    // promise: #3216
+    /// amazon.in added in Settings ▸ Profiles is what Tab searches from "amazon", not the built-in amazon.com; removed, the
+    /// built-in one is back.
+    @MainActor
+    private static func anAddedAmazonWinsOverTheBuiltInOne() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let bindings = KeyBindingRegistry()
+        let engine = SuggestionEngine(store: store, bindings: bindings)
+        func search(_ typed: String) -> String? {
+            guard case .site(let site) = engine.suggestions(for: typed, mode: .newTab, currentTabID: nil).scope else { return nil }
+            return site.searchURL("lamp")
+        }
+        guard case .success(let added) = SearchEngines.shared.addCustom("https://www.amazon.in/s?k=%s", profileID: nil, store: store) else {
+            return check(false, "amazon.in is added")
+        }
+        engine.resetIndex()
+        check(search("amazon") == "https://www.amazon.in/s?k=lamp", "amazon searches amazon.in, the engine added")
+        check(search("amazon.com") == "https://www.amazon.com/s?k=lamp", "amazon.com typed out searches amazon.com")
+        SearchEngines.shared.removeCustom(added.id, store: store)
+        engine.resetIndex()
+        check(search("amazon") == "https://www.amazon.com/s?k=lamp", "removed, the built-in Amazon is back")
         withExtendedLifetime(bindings) {}
     }
 
