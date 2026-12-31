@@ -821,8 +821,8 @@
 "Site searches, like YouTube’s, take the site’s color." = "Bei der Suche auf einer Website wie YouTube übernimmt die Befehlsleiste deren Farbe.";
 "List what you searched for on the site before." = "Zeigt an, wonach du auf der Website schon gesucht hast.";
 "The command bar is drawn in Liquid Glass. macOS 26 or later." = "Die Befehlsleiste erscheint in Liquid Glass. Ab macOS 26.";
-"Recent tabs listed before you type." = "Zuletzt verwendete Tabs vor der Eingabe.";
-"Results listed as you type." = "Ergebnisse während der Eingabe.";
+"Recent tabs listed before you type." = "Anzahl der Tabs, die vor der Eingabe angezeigt werden.";
+"Results listed as you type." = "Anzahl der Ergebnisse, die während der Eingabe angezeigt werden.";
 "Find open tabs in this space only." = "Nur geöffnete Tabs aus diesem Space finden.";
 "Aliases that open URLs or run JavaScript from the command bar." = "Aliasse, die über die Befehlsleiste URLs öffnen oder JavaScript ausführen.";
 "Excluded sites" = "Ausgeschlossene Websites";
@@ -833,7 +833,7 @@
 "This site is already excluded." = "Diese Website ist bereits ausgeschlossen.";
 "Manage…" = "Verwalten…";
 "Dialogs in the space’s color" = "Dialoge in der Space-Farbe";
-"Dialogs and permission cards take your space’s color." = "Dialoge und Berechtigungsanfragen übernehmen die Farbe deines Space.";
+"Dialogs and permission cards take your space’s color." = "Dialoge und Berechtigungsanfragen übernehmen die Farbe deines Spaces.";
 "Hide sites from command bar suggestions without removing history." = "Websites in den Vorschlägen der Befehlsleiste ausblenden, ohne sie aus dem Verlauf zu entfernen.";
 "Never Suggest" = "Nie vorschlagen";
 "None (last error)" = "Keiner";
