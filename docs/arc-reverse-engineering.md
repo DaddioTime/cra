@@ -196,6 +196,12 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   all tabs in this Space are. In the binary `TypeTravelMainMenuIndex` keeps `itemsByTypeTravelId` and a `MenuItemSnapshot`
   of each item, with `AlwaysEnabledTypeTravelIDs` beside them [I: it lists the items the menu has enabled, and those;
   the list's contents weren't read]. Cra: CommandNeed, for the menu bar and the command bar alike.
+- [O] Every action has its own SF Symbol (31 Dec, Arc 1.178.2, `arcTypeTravelIcon` in `MainMenu.nib`, and the reporter's
+  recording of the whole Actions list in GitHub #3208): scissors for Separate Page from Split View, scope for Inspect
+  Elements, heart for Set as Default Browser. The recording gives the ones that aren't menu items: New Folder
+  `plus.circle`, Favorite Tab `star.fill`, Duplicate Current Tab `plus.square.on.square`, Manage Passwords `key.fill`,
+  New Google Doc `doc`, Add Bottom Split `square.split.1x2`. Manage Extensions is `puzzlepiece` in the nib and
+  `puzzlepiece.extension` on screen. Cra: ActionSymbols.
 - [O] Entering and leaving a scope (3 Nov, Arc 1.171, disassembly of `CommandBar.CommandBarContainer` + a 120 fps
   recording of Little Arc, "youtube" Tab): the container's layer gets `arc_commandBarBounce`, a CASpringAnimation on
   `transform` toward scale 0.95 about the centre (damping ratio 0.9, response 0.7: stiffness ≈ 80.57, damping ≈ 16.16,

@@ -35,6 +35,7 @@ enum CommandBarIndexTests {
         oneWordHostFollowsTheProfilesHistory()
         siteSearchSeedWaitsForTheRows()
         actionsListsEveryCommand()
+        actionRowsShowTheirSymbols()
         arcsWordsFindCommands()
         folderRowsAreNamedByTheirSection()
         lockCommandsFollowTheSpace()
@@ -678,6 +679,20 @@ enum CommandBarIndexTests {
         let missing = expected.filter { !all.contains("cmd:\($0.id)") }.map(\.id).filter { $0 != PageWatchCommand.id }
         check(missing.isEmpty && expected.count > 60, "Actions lists every command (missing \(missing))")
         check(ids("split").count > 5, "and every one the text names")
+    }
+
+    // promise: #3208
+    /// Each action's row shows its own symbol, as in Arc: none has the plain ⌘ every row without one fell back to.
+    @MainActor
+    private static func actionRowsShowTheirSymbols() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let bindings = KeyBindingRegistry()
+        let engine = SuggestionEngine(store: store, bindings: bindings)
+        let rows = engine.suggestions(forActionsMatching: "", currentTabID: nil).items
+        let plain = rows.filter { $0.symbol == nil || $0.symbol == ActionSymbols.fallback }.map(\.id)
+        check(plain.isEmpty && rows.count > 60, "every action's row has its symbol (without: \(plain))")
+        let closeTab = engine.suggestions(for: "close tab", mode: .newTab, currentTabID: nil, folderSpace: nil).items.first { $0.id == "cmd:closeTab" }
+        check(closeTab?.symbol == "archivebox", "also outside Actions (\(String(describing: closeTab?.symbol)))")
     }
 
     // promise: #929

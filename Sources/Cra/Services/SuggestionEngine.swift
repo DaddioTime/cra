@@ -1190,7 +1190,7 @@ final class SuggestionEngine {
             // Asked last: only the commands the text names look at the window.
             guard s > 0, CommandNeed.canAct(a.id, met: commandNeedMet) else { continue }
             out.append((Suggestion(id: "cmd:\(a.id)", kind: .command(a.id), title: name, subtitle: L10n.tr("Command"),
-                                   url: nil, faviconKey: nil, symbol: a.symbol ?? "command", trailing: a.primary?.display, score: s,
+                                   url: nil, faviconKey: nil, symbol: a.symbol, trailing: a.primary?.display, score: s,
                                    startsName: s >= Self.startsNameScore),
                         store.ranking.commandUsage[a.id] ?? 0))
         }
@@ -1200,7 +1200,7 @@ final class SuggestionEngine {
             if s > 0 {
                 let id = NewDocumentApp.commandID
                 out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: doc.commandName, subtitle: L10n.tr("Command"),
-                                       url: nil, faviconKey: nil, symbol: "doc.badge.plus", trailing: nil, score: s,
+                                       url: nil, faviconKey: nil, symbol: ActionSymbols.name(for: id), trailing: nil, score: s,
                                        startsName: s >= Self.startsNameScore),
                             store.ranking.commandUsage[id] ?? 0))
             }
