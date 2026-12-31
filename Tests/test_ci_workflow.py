@@ -408,6 +408,18 @@ class ScenarioLogsTests(unittest.TestCase):
                 kept = packed.extractfile("scenarios/passkey/posts/passkey?got=from-extension")
                 self.assertEqual(kept.read(), b"kept")
 
+    def test_a_scenarios_own_copy_of_cra_is_left_out(self):
+        # Two scenarios run a copy of the app in their folder: a job's logs were 500 MB with it, 2 MB without (31 Dec 2026).
+        with tempfile.TemporaryDirectory() as folder:
+            scenario = Path(folder) / "build/scenarios/app-replaced"
+            (scenario / "app/Cra.app/Contents").mkdir(parents=True)
+            (scenario / "app/Cra.app/Contents/Info.plist").write_text("the app")
+            (scenario / "cra.log").write_text("kept")
+            subprocess.run([ROOT / "scripts/pack-scenario-logs.sh", folder], check=True, capture_output=True)
+            with tarfile.open(Path(folder) / "build/scenario-logs.tar.gz") as packed:
+                self.assertIn("scenarios/app-replaced/cra.log", packed.getnames())
+                self.assertEqual([n for n in packed.getnames() if "Cra.app" in n], [])
+
     def test_a_job_that_ran_no_scenario_has_nothing_to_pack(self):
         with tempfile.TemporaryDirectory() as folder:
             subprocess.run([ROOT / "scripts/pack-scenario-logs.sh", folder], check=True, capture_output=True)
