@@ -31,7 +31,7 @@ final class PictureInPictureControlsView: NSView {
     private let backButton = PictureInPictureButton(symbol: "pip.exit", pointSize: 13, diameter: topButtonSize, tip: L10n.tr("Back to Tab"))
     private let optionsButton = PictureInPictureButton(symbol: "ellipsis", pointSize: 12, diameter: topButtonSize,
                                                         tip: L10n.tr("Automatic Picture-In-Picture"))
-    private var menuAction: ((Bool) -> Void)?
+    private var optionsOpen = false
     // Arc's `minus` with "Minimize" (Arc 1.173 binary).
     private let minimizeButton = PictureInPictureButton(symbol: "minus", pointSize: 12, diameter: topButtonSize, tip: L10n.tr("Minimize"))
     // Sized in layout() from PictureInPictureLayout.centreControls.
@@ -108,7 +108,7 @@ final class PictureInPictureControlsView: NSView {
         for b in buttons {
             addSubview(b)
             b.onPress = { [weak self] in self?.show() }
-            b.allowTip { [weak self] in self?.playbackControlsVisible == true && self?.menuAction == nil }
+            b.allowTip { [weak self] in self?.playbackControlsVisible == true && self?.optionsOpen == false }
         }
         closeButton.onClick = { PictureInPictureChrome.shared.actions?.close() }
         backButton.onClick = { PictureInPictureChrome.shared.backToTab() }
@@ -169,15 +169,18 @@ final class PictureInPictureControlsView: NSView {
         guard !optionsButton.isHidden, let disable = PictureInPictureChrome.shared.actions?.disableAutoPiP else { return }
         let menu = NSMenu()
         menu.addItem(.sectionHeader(title: L10n.tr("Automatic Picture-In-Picture")))
-        let today = menu.addItem(withTitle: L10n.tr("Off for Today"), action: #selector(turnOffToday), keyEquivalent: "")
-        let indefinitely = menu.addItem(withTitle: L10n.tr("Off Until I Turn It Back On"), action: #selector(turnOffIndefinitely), keyEquivalent: "")
+        // Each row carries its own choice: AppKit may send the click after the menu has closed.
+        let today = menu.addItem(withTitle: L10n.tr("Off for Today"), action: #selector(chooseOption), keyEquivalent: "")
+        today.representedObject = { disable(true) }
+        let indefinitely = menu.addItem(withTitle: L10n.tr("Off Until I Turn It Back On"), action: #selector(chooseOption), keyEquivalent: "")
+        indefinitely.representedObject = { disable(false) }
         today.target = self
         indefinitely.target = self
-        menuAction = disable
+        optionsOpen = true
         show()
         optionsButton.withdrawTip()
         defer {
-            menuAction = nil
+            optionsOpen = false
             hide(after: 2.5)
         }
         if let todayOnly {
@@ -187,8 +190,7 @@ final class PictureInPictureControlsView: NSView {
         }
     }
 
-    @objc private func turnOffToday() { menuAction?(true) }
-    @objc private func turnOffIndefinitely() { menuAction?(false) }
+    @objc private func chooseOption(_ item: NSMenuItem) { (item.representedObject as? () -> Void)?() }
 
     /// Exercise the same menu items without making a background scenario take focus.
     func debugPress(_ name: String) {
@@ -296,13 +298,13 @@ final class PictureInPictureControlsView: NSView {
 
     private func hide(after delay: TimeInterval) {
         hideTimer?.invalidate()
-        guard menuAction == nil else { return }
+        guard !optionsOpen else { return }
         let pointerInside = { [weak self] () -> Bool in
             guard let self, let w = self.window else { return false }
             return w.frame.contains(NSEvent.mouseLocation)
         }
         let action = { [weak self] in
-            guard let self, self.shown, self.menuAction == nil else { return }
+            guard let self, self.shown, !self.optionsOpen else { return }
             // Keep the controls while the pointer rests on a button.
             if self.scrubber.isDragging { self.hide(after: 2.5); return }
             if pointerInside(), self.buttons.contains(where: { $0.isHovered && !$0.isHidden }) { self.hide(after: 2.5); return }
