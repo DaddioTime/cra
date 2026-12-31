@@ -1,5 +1,6 @@
 import CraCore
 import Foundation
+import Security
 import SQLite3
 
 /// Minimal stand-in for `AppPaths` so the harness compiles `SafeStorage.swift`
@@ -60,6 +61,7 @@ struct SafeStorageTests {
     static func main() {
         run("automaticRelaunchNeedsTheExistingItem", automaticRelaunchNeedsTheExistingItem)
         run("automaticRelaunchStartsWithoutAnItem", automaticRelaunchStartsWithoutAnItem)
+        run("onlyAnAbsentItemIsMissing", onlyAnAbsentItemIsMissing)
         run("markerWriteFailureStillSetsUsesKeychain", markerWriteFailureStillSetsUsesKeychain)
         run("prepareWithAndWithoutMarkerWhenProfileBusy", prepareWithAndWithoutMarkerWhenProfileBusy)
         run("prepareWithoutTheKeychainKeyNeverTouchesIt", prepareWithoutTheKeychainKeyNeverTouchesIt)
@@ -206,6 +208,24 @@ struct SafeStorageTests {
             expect(SafeStorage.canStartChromium(automaticUpdate: true) { .missing }, "a missing item doesn't keep Cra closed")
             expect(!SafeStorage.canStartChromium(automaticUpdate: true) { .refused }, "one that is there and refused does")
         }
+    }
+
+    // What macOS answers for the item, as Cra tells it apart: a refusal read as "none" would start Chromium without the key.
+    private static func onlyAnAbsentItemIsMissing() throws {
+        func answer(_ status: OSStatus, _ item: AnyObject? = nil) -> String {
+            switch SafeStorage.storedSecret(status: status, item: item) {
+            case .found(let secret): return "found \(secret)"
+            case .missing: return "missing"
+            case .refused: return "refused"
+            }
+        }
+        expect(answer(errSecSuccess, Data("key".utf8) as NSData) == "found key", "the item's own secret")
+        expect(answer(errSecItemNotFound) == "missing", "no item")
+        let errSecInDarkWake: OSStatus = -25320
+        for status in [errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled, errSecInDarkWake, errSecNoSuchKeychain] {
+            expect(answer(status) == "refused", "status \(status) is no missing item")
+        }
+        expect(answer(errSecSuccess, Data([0xff, 0xfe]) as NSData) == "refused", "an item that isn't text can't be used")
     }
 
     // A Cra something outside drives (LaunchControl): the mock key, whether the folder has the marker or could be migrated.

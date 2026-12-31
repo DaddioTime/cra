@@ -243,6 +243,7 @@ enum IdleTimersPrefsTests {
         testCardLinksUnlockTheirSpaceFirst()
         testUpdateIsNotedAsCraStarts()
         testOnlyTheUpdatedCraTakesTheUpdateNote()
+        testThisMacSaysWhetherItsKeychainIsLocked()
         let screen = SoftwareUpdater.screenLocked, keychain = SoftwareUpdater.keychainLocked
         SoftwareUpdater.screenLocked = { false }
         SoftwareUpdater.keychainLocked = { false }
@@ -1195,6 +1196,13 @@ enum IdleTimersPrefsTests {
         clock.advance(by: 1)
         app.pageQuestions.removeFirst()(false)
         expect(installs == 1 && app.relaunches == 1, "with nothing to lose the update restarts Cra")
+    }
+
+    /// SecKeychainGetStatus is deprecated: were macOS to stop answering it, a locked Keychain would hold no update back.
+    @MainActor
+    private static func testThisMacSaysWhetherItsKeychainIsLocked() {
+        // GitHub's Macs may have no login Keychain.
+        expect(SoftwareUpdater.keychainLocked() != nil || ProcessInfo.processInfo.environment["CI"] != nil, "macOS says whether the Keychain is locked")
     }
 
     /// The updated Cra couldn't read its Keychain item and closed before prepareLaunchFlags: opened by hand it isn't an
