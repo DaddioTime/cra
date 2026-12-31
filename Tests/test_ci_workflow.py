@@ -371,6 +371,18 @@ class ReleaseDSYMTests(unittest.TestCase):
 
 
 class NightlyShardTests(unittest.TestCase):
+    def test_the_nightlys_macs_are_in_dark_mode_before_the_scenarios_run(self):
+        # On GitHub's Macs, in light mode, eleven scenarios with dark mode's colours never passed (31 Dec 2026).
+        nightly = (ROOT / ".github/workflows/nightly.yml").read_text()
+        dark = nightly.find("run: scripts/ci-dark-mode.sh")
+        self.assertGreater(dark, 0, "nothing puts the nightly's Macs in dark mode")
+        self.assertLess(dark, nightly.index("scripts/scenario.sh solid-spaces"))
+
+    def test_only_githubs_macs_are_put_in_dark_mode(self):
+        env = {**os.environ, "GITHUB_ACTIONS": ""}
+        run = subprocess.run([ROOT / "scripts/ci-dark-mode.sh"], env=env, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+
     def test_every_scenario_is_in_one_of_the_nightlys_jobs(self):
         # The job list and the n of k/n are written apart: a list of 4 with k/6 would leave a third of them out, unseen.
         nightly = (ROOT / ".github/workflows/nightly.yml").read_text()
