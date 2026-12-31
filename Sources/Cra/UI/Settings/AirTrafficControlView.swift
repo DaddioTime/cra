@@ -103,8 +103,9 @@ struct AirTrafficControlView: View {
                 }
             }
             .onChange(of: list.map(\.id)) { _, ids in drag.listChanged(ids) }
-            .onChange(of: list.last?.id) { _, id in
-                guard let id, focusedRoute == id else { return }
+            // A new route takes the focus a moment after it is in the list, so the scroll waits for that.
+            .onChange(of: focusedRoute) { _, id in
+                guard let id, id == list.last?.id else { return }
                 withMotion { proxy.scrollTo(id, anchor: .bottom) }
             }
         }
