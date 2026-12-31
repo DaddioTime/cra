@@ -40,6 +40,9 @@ final class ExtensionStore {
     /// What Cra installed in each tab container's folder because its profile has it (container-extensions.json).
     @ObservationIgnored var containerRecord = ExtensionStore.loadContainerRecord()
 
+    /// Include copies still in use until the next launch, even when Settings already lists the store install.
+    @ObservationIgnored private(set) var copyFolders: Set<String> = []
+
     /// Set while a container folder is brought in line, so the settings change it makes doesn't start another.
     @ObservationIgnored var reconcilingContainers = false
     @ObservationIgnored var containerRest = ContainerRest()
@@ -913,9 +916,11 @@ extension ExtensionStore {
         let disabled = settings.mapValues(ExtensionImporter.disabledIDs(settings:))
         let incognito = settings.mapValues(ExtensionIncognito.allowedIDs(settings:))
         let scopes = Self.loadProfiles()
+        copyFolders.removeAll(keepingCapacity: true)
         var list = names.sorted().compactMap { name -> Entry? in
             guard var entry = Self.entry(id: name, folder: ExtensionStore.directory.appendingPathComponent(name, isDirectory: true),
                                          extensionID: nil) else { return nil }
+            copyFolders.insert(name)
             entry.installLocation = ExtensionCopyRemovals.commandLineLocation
             entry.profiles = scopes.profiles(ofFolder: name)
             // The store's install, or the folder it copies loaded in place (#299), stands in for it there.
