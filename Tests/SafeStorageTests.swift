@@ -58,6 +58,7 @@ struct SafeStorageTests {
     private static var passed = 0
 
     static func main() {
+        run("automaticRelaunchNeedsTheExistingItem", automaticRelaunchNeedsTheExistingItem)
         run("markerWriteFailureStillSetsUsesKeychain", markerWriteFailureStillSetsUsesKeychain)
         run("prepareWithAndWithoutMarkerWhenProfileBusy", prepareWithAndWithoutMarkerWhenProfileBusy)
         run("prepareWithoutTheKeychainKeyNeverTouchesIt", prepareWithoutTheKeychainKeyNeverTouchesIt)
@@ -166,6 +167,32 @@ struct SafeStorageTests {
         let encrypted = ChromiumCrypto.encrypt(Data(plaintext.utf8), key: mockKey)
         expect(insertBlob(db, sql: "INSERT INTO cookies (name, encrypted_value) VALUES ('sid', ?)", blob: encrypted), "insert cookie")
         return url
+    }
+
+    private static func automaticRelaunchNeedsTheExistingItem() throws {
+        try withTempDir { root in
+            let db = try createCookiesDB(at: root.appendingPathComponent("Default"), plaintext: "session")
+            SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { true }, readSecret: { testSecret })
+            let saved = try Data(contentsOf: db)
+            var reads = 0
+            func open(_ available: String?, automatic: Bool = true, allowed: Bool = true) -> Bool {
+                SafeStorage.prepare(profileIsFree: true, mayUseKeychainKey: allowed, root: root,
+                                    canMigrate: { false }, readSecret: { fatalError("unexpected migration") })
+                return SafeStorage.canStartChromium(automaticUpdate: automatic) {
+                    reads += 1
+                    return available
+                }
+            }
+            expect(open(nil, automatic: false), "a normal launch keeps the lazy lookup")
+            expect(open(nil, allowed: false), "a test launch stays on its mock key")
+            expect(reads == 0, "neither launch probes the Keychain")
+            expect(!open(nil), "a denied Keychain read stops Chromium before it loads the cookies")
+            expect(!open(""), "an empty item cannot open the profile")
+            let preserved = try Data(contentsOf: db)
+            expect(saved == preserved, "failed attempts left the cookie database untouched")
+            expect(open(testSecret), "the same profile opens on the next launch after unlock")
+            expect(reads == 3, "each automatic launch checks the item once")
+        }
     }
 
     // A Cra something outside drives (LaunchControl): the mock key, whether the folder has the marker or could be migrated.

@@ -249,15 +249,19 @@ extension SoftwareUpdater {
     /// have gone back to sleep while Sparkle installed the update. Wait before AppKit and Chromium start:
     /// opening the profile without its Keychain key can cost every site its cookies. Leave the marker for
     /// prepareLaunchFlags, which also decides whether to bring the window forward.
-    static func waitToOpenProfileAfterAutomaticUpdate(dataFolder: String? = ProcessInfo.processInfo.environment["CRA_DATA_DIR"],
-                                                    bundleID: String? = Bundle.main.bundleIdentifier,
-                                                    defaults: UserDefaults = .standard,
-                                                    pause: () -> Void = { Thread.sleep(forTimeInterval: 1) }) {
+    static func waitToOpenProfileAfterAutomaticUpdate(
+        dataFolder: String? = ProcessInfo.processInfo.environment["CRA_DATA_DIR"],
+        bundleID: String? = Bundle.main.bundleIdentifier, defaults: UserDefaults = .standard,
+        pause: () -> Void = { RunLoop.main.run(until: Date(timeIntervalSinceNow: 1)) }
+    ) -> Bool {
         guard UpdateMarker.isOurs(dataFolder: dataFolder, bundleID: bundleID),
-              defaults.bool(forKey: Keys.autoRelaunch),
-              let reason = profileBlocker else { return }
-        NSLog("Cra: waiting to open the profile after an automatic update: %@", reason)
-        repeat { pause() } while profileBlocker != nil
+              defaults.bool(forKey: Keys.autoRelaunch) else { return false }
+        guard let reason = profileBlocker else { return true }
+        CraLog.note("launch: waiting to open the profile after an automatic update: \(reason)")
+        // No app run loop yet. Service the main run loop between checks so a wake or unlock can be delivered.
+        repeat { autoreleasepool { pause() } } while profileBlocker != nil
+        CraLog.note("launch: the automatic update can now check Safe Storage")
+        return true
     }
 
     /// Reads what the launch before this one noted: an update it was about to start (UpdateMarker), and that the restart was

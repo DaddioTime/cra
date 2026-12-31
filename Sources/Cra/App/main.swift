@@ -93,7 +93,7 @@ for name in TestHooks.variablesLeftOut(ProcessInfo.processInfo.environment.keys,
 }
 
 MainActor.assumeIsolated {
-    SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate()
+    let automaticUpdate = SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate()
 
     // Start-up phases count from here, before AppDelegate decodes the data folder's files.
     AutoFillHeuristics.install()
@@ -146,6 +146,14 @@ MainActor.assumeIsolated {
     // staged imports included, so everything below writes with the key Chromium reads.
     // A Cra something outside may drive never uses that item (LaunchControl).
     SafeStorage.prepare(profileIsFree: profileIsFree && noOtherCra && !isHeadless, mayUseKeychainKey: LaunchControl.mayUseKeychainKey)
+    if profileIsFree, !isHeadless, !SafeStorage.canStartChromium(automaticUpdate: automaticUpdate) {
+        CraLog.note("launch: the updated Cra could not read its existing Keychain item, leaving Chromium closed")
+        CraLog.flush()
+        let alert = AppDialog(title: L10n.tr("Cra couldn’t access your Keychain"),
+                              message: L10n.tr("Cra stopped before opening your profile to protect your saved sign-ins. Unlock your login Keychain and reopen Cra."))
+        alert.runModal()
+        exit(1)
+    }
     if profileIsFree {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
         if CredentialImport.hasPending { CredentialImport.applyPending(root: AppPaths.chromiumCache) }

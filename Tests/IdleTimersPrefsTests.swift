@@ -1218,24 +1218,26 @@ enum IdleTimersPrefsTests {
         SoftwareUpdater.screenLocked = { true }
         SoftwareUpdater.keychainLocked = { true }
         var pauses = 0
-        func launch(_ folder: String? = nil) {
-            SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate(dataFolder: folder, bundleID: UpdateMarker.installedBundleID,
-                                                                defaults: defaults) {
+        func launch(_ folder: String? = nil) -> Bool {
+            SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate(
+                dataFolder: folder, bundleID: UpdateMarker.installedBundleID, defaults: defaults
+            ) {
                 pauses += 1
+                expect(pauses <= 3, "startup finishes after the Keychain unlocks")
                 if pauses == 2 { SoftwareUpdater.systemCapabilities = { 0b1111 } }
-                if pauses >= 3 { SoftwareUpdater.keychainLocked = { false } }
+                if pauses == 3 { SoftwareUpdater.keychainLocked = { false } }
             }
         }
         SoftwareUpdater.systemCapabilities = { 0b1001 }
-        launch()
+        expect(!launch(), "a manual launch keeps the lazy Keychain lookup")
         defaults.set(true, forKey: marker)
-        launch("/tmp/another-cra")
+        expect(!launch("/tmp/another-cra"), "another data folder does not take the update marker")
         expect(pauses == 0, "manual launches and separate data folders do not wait")
-        launch()
+        expect(launch(), "the updated Cra must check its Keychain item after the wait")
         expect(pauses == 3 && defaults.bool(forKey: marker), "startup waits through full wake for Keychain unlock and keeps the marker")
-        launch()
+        expect(launch(), "an awake automatic launch still checks the item")
         SoftwareUpdater.systemCapabilities = { nil }
-        launch()
+        expect(launch(), "unknown power state still checks the item")
         expect(pauses == 3, "a locked screen alone does not delay startup")
 
         let clock = ManualScheduler()
