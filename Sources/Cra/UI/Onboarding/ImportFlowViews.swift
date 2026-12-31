@@ -536,14 +536,14 @@ struct CategoryTile: View {
             Spacer(minLength: 4)
             Group {
                 switch category.state {
-                case .waiting: Circle().strokeBorder(c.radioRing, lineWidth: 1.5).frame(width: 18, height: 18)
-                case .working: ProgressView().controlSize(.small)
-                case .done: Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(c.ink.opacity(0.9))
-                case .failed: Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 15)).foregroundStyle(.orange)
+                case .waiting: Circle().strokeBorder(c.radioRing, lineWidth: 1.5).frame(width: 18, height: 18).transition(.scale.combined(with: .opacity))
+                // Only faded: AppKit draws its spinner, and grown from nothing it was drawn across the whole window first.
+                case .working: ProgressView().controlSize(.small).transition(.opacity)
+                case .done: Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(c.ink.opacity(0.9)).transition(.scale.combined(with: .opacity))
+                case .failed: Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 15)).foregroundStyle(.orange).transition(.scale.combined(with: .opacity))
                 }
             }
             .frame(width: 22, height: 22)
-            .transition(.scale.combined(with: .opacity))
         }
         .padding(.horizontal, 14)
         .frame(width: ImportMetrics.card.width, height: height)
