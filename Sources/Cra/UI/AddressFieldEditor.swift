@@ -29,15 +29,16 @@ class AddressFieldEditor: NSTextView {
         super.doCommand(by: selector)
     }
 
-    // Intercept standard line/document navigation shortcuts while this editor holds focus so MainMenu cannot steal
-    // ⇧⌘↑/⇧⌘↓ (splits), ⇧⌃E (New Easel), or rebound ⌘←/⌘→ (Go Back/Forward) before AppKit's text bindings run.
+    // Intercept standard line/document navigation shortcuts while this editor holds focus and text, so MainMenu cannot
+    // steal ⇧⌘↑/⇧⌘↓ (splits) or rebound ⌘←/⌘→ (Go Back/Forward) before AppKit's text bindings run.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if window?.firstResponder === self,
            event.type == .keyDown,
            AddressFieldNavigation.isNavigationKeyEquivalent(
                keyCode: event.keyCode,
                characters: event.charactersIgnoringModifiers,
-               modifiers: event.modifierFlags.rawValue
+               modifiers: event.modifierFlags.rawValue,
+               hasText: !string.isEmpty
            ) {
             keyDown(with: event)
             return true

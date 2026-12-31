@@ -24,15 +24,17 @@ public enum AddressFieldNavigation {
     }
 
     /// Whether a key event is a standard line/document navigation shortcut that an active address field must keep
-    /// before menu equivalents or `keyFallbackMonitor` can run browser commands like Go Back, splits, or New Easel.
-    public static func isNavigationKeyEquivalent(keyCode: UInt16, characters: String?, modifiers: UInt) -> Bool {
+    /// before menu equivalents or `keyFallbackMonitor` can run browser commands like Go Back or a split. An empty field
+    /// has no text to move through (`hasText`), so there the browser's commands keep their keys. ⇧⌃E stays New Easel, as in Arc.
+    public static func isNavigationKeyEquivalent(keyCode: UInt16, characters: String?, modifiers: UInt, hasText: Bool) -> Bool {
+        guard hasText else { return false }
         let held = KeyChord.Modifiers(rawValue: modifiers).intersection(modifierMask)
         let key = characters?.lowercased()
         switch held {
         case .command, [.command, .shift]:
             return keyCode == 123 || keyCode == 124 || keyCode == 125 || keyCode == 126
                 || key == KeyChord.left || key == KeyChord.right || key == KeyChord.up || key == KeyChord.down
-        case .control, [.control, .shift]:
+        case .control:
             // Prefer ASCII characters so non-QWERTY Latin layouts (e.g. AZERTY ⌃Q on keyCode 0) are not misclassified,
             // while non-Latin layouts (e.g. Russian "ф"/"у") fall back to physical keyCodes to match KeyChord (#2135).
             if let key, !key.isEmpty, key.unicodeScalars.allSatisfy(\.isASCII) {

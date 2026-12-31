@@ -51,16 +51,16 @@ struct AddressFieldNavigationTests {
         .init(keyCode: 125, characters: "\u{F701}", modifiers: cmd | fn | numPad, expected: true),
         .init(keyCode: 126, characters: "\u{F700}", modifiers: cmd | shift | fn | numPad, expected: true),
         .init(keyCode: 125, characters: "\u{F701}", modifiers: cmd | shift | fn | numPad, expected: true),
-        // ⌃A / ⌃E / ⇧⌃A / ⇧⌃E (lowercase and uppercase)
+        // ⌃A / ⌃E; with ⇧ they are no claim: ⇧⌃E is New Easel, and ⇧⌃A reaches the text by itself
         .init(keyCode: 0, characters: "a", modifiers: ctrl, expected: true),
         .init(keyCode: 14, characters: "e", modifiers: ctrl, expected: true),
-        .init(keyCode: 0, characters: "A", modifiers: ctrl | shift, expected: true),
-        .init(keyCode: 14, characters: "E", modifiers: ctrl | shift, expected: true),
-        .init(keyCode: 0, characters: "a", modifiers: ctrl | shift | capsLock, expected: true),
-        .init(keyCode: 14, characters: "e", modifiers: ctrl | shift, expected: true),
+        .init(keyCode: 0, characters: "A", modifiers: ctrl | shift, expected: false),
+        .init(keyCode: 14, characters: "E", modifiers: ctrl | shift, expected: false),
+        .init(keyCode: 0, characters: "A", modifiers: ctrl | capsLock, expected: true),
+        .init(keyCode: 14, characters: "e", modifiers: ctrl | shift, expected: false),
         // Nil/empty character fallback for ⌃A/⌃E and arrows
         .init(keyCode: 0, characters: nil, modifiers: ctrl, expected: true),
-        .init(keyCode: 14, characters: "", modifiers: ctrl | shift, expected: true),
+        .init(keyCode: 14, characters: "", modifiers: ctrl, expected: true),
         .init(keyCode: 123, characters: nil, modifiers: cmd, expected: true),
         .init(keyCode: 0, characters: "\u{F702}", modifiers: cmd, expected: true),
         // Non-QWERTY Latin layout: keyCode 0 carrying "q" must NOT match ⌃A
@@ -68,8 +68,8 @@ struct AddressFieldNavigationTests {
         .init(keyCode: 14, characters: "f", modifiers: ctrl, expected: false),
         // Non-Latin layout (e.g. Russian): falls back to physical keyCode to match KeyChord (#2135)
         .init(keyCode: 0, characters: "ф", modifiers: ctrl, expected: true),
-        .init(keyCode: 14, characters: "у", modifiers: ctrl | shift, expected: true),
-        .init(keyCode: 14, characters: "У", modifiers: ctrl | shift, expected: true),
+        .init(keyCode: 14, characters: "у", modifiers: ctrl, expected: true),
+        .init(keyCode: 14, characters: "У", modifiers: ctrl | shift, expected: false),
         .init(keyCode: 2, characters: "в", modifiers: ctrl, expected: false),
         // Excluded browser/editor shortcuts
         .init(keyCode: 38, characters: "j", modifiers: ctrl, expected: false),
@@ -100,8 +100,12 @@ struct AddressFieldNavigationTests {
         #expect(AddressFieldNavigation.isNavigationKeyEquivalent(
             keyCode: c.keyCode,
             characters: c.characters,
-            modifiers: c.modifiers
+            modifiers: c.modifiers,
+            hasText: true
         ) == c.expected)
+        #expect(!AddressFieldNavigation.isNavigationKeyEquivalent(
+            keyCode: c.keyCode, characters: c.characters, modifiers: c.modifiers, hasText: false
+        ), "an empty field keeps no browser shortcut")
     }
 
     struct CompletionCase: Sendable {

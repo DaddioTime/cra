@@ -23,6 +23,7 @@ enum AddressFieldNavigationTests {
         imeMarkedTextIgnoresHomeEndRemap()
         commandFieldEditorIMEMarkedTextIgnoresHomeEndRemap()
         nonFirstResponderLeavesShortcutsToMenu()
+        emptyFieldAndNewEaselLeaveShortcutsToMenu()
 
         if !failures.isEmpty {
             for message in failures {
@@ -111,7 +112,6 @@ enum AddressFieldNavigationTests {
             Case(name: "⌃A", keyCode: 0, characters: "\u{01}", charactersIgnoringModifiers: "a", modifiers: [.control], expected: NSRange(location: 0, length: 0)),
             Case(name: "⌃E", keyCode: 14, characters: "\u{05}", charactersIgnoringModifiers: "e", modifiers: [.control], expected: NSRange(location: end, length: 0)),
             Case(name: "⇧⌃A", keyCode: 0, characters: "\u{01}", charactersIgnoringModifiers: "A", modifiers: [.control, .shift], expected: NSRange(location: 0, length: 10)),
-            Case(name: "⇧⌃E", keyCode: 14, characters: "\u{05}", charactersIgnoringModifiers: "E", modifiers: [.control, .shift], expected: NSRange(location: 10, length: end - 10)),
         ]
 
         for c in cases {
@@ -168,7 +168,6 @@ enum AddressFieldNavigationTests {
             ("nested ⇧⌘↓", 125, "\u{F701}", "\u{F701}", [.command, .shift, .numericPad, .function], NSRange(location: 12, length: end - 12), nil),
             ("nested ⌃A", 0, "\u{01}", "a", [.control], NSRange(location: 0, length: 0), 0),
             ("nested ⌃E", 14, "\u{05}", "e", [.control], NSRange(location: end, length: 0), end - 1),
-            ("nested ⇧⌃E", 14, "\u{05}", "E", [.control, .shift], NSRange(location: 12, length: end - 12), nil),
         ]
 
         for (name, keyCode, ch, ign, mods, expected, visibleIndex) in cases {
@@ -346,6 +345,29 @@ enum AddressFieldNavigationTests {
             fatalError("failed to create NSEvent")
         }
         return event
+    }
+
+    /// An empty field has no text to move through, so Go Back and the splits keep their keys there. New Easel keeps ⇧⌃E
+    /// in a field with text too, as in Arc.
+    @MainActor
+    private static func emptyFieldAndNewEaselLeaveShortcutsToMenu() {
+        let (window, field) = makeAddressField()
+        let sink = MenuActionSink()
+        let menu = makeConflictingMenu(target: sink)
+        let shortcuts: [(String, String, UInt16, String, String, NSEvent.ModifierFlags, String)] = [
+            ("", "⌘←", 123, "\u{F702}", "\u{F702}", [.command, .numericPad, .function], "goBack"),
+            ("", "⇧⌘↑", 126, "\u{F700}", "\u{F700}", [.command, .shift, .numericPad, .function], "addRightSplit"),
+            ("https://example.com", "⇧⌃E", 14, "\u{05}", "E", [.control, .shift], "newEasel"),
+        ]
+        for (text, name, keyCode, ch, ign, mods, expectedAction) in shortcuts {
+            field.stringValue = text
+            window.makeFirstResponder(field)
+            sink.fired.removeAll()
+            let event = makeKeyEvent(window: window, keyCode: keyCode, characters: ch, charactersIgnoringModifiers: ign, modifiers: mods)
+            check(!window.performKeyEquivalent(with: event), "\(name) not taken by the field holding \"\(text)\"")
+            check(menu.performKeyEquivalent(with: event) && sink.fired == [expectedAction],
+                  "\(name) reaches menu action \(expectedAction) with \"\(text)\" in the field (fired \(sink.fired))")
+        }
     }
 
     @MainActor

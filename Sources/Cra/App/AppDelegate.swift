@@ -3174,12 +3174,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard let self, event.modifierFlags.intersection([.command, .control]).isEmpty == false,
                   let window = event.overlayOrWindow else { return event }
             // Native text fields embedded in CraWindow (Home search, docked sidebar address, toolbar address) keep
-            // standard line/document navigation keys instead of running Go Back/Forward, splits, or New Easel.
-            if window.firstResponder is NSText,
+            // standard line/document navigation keys while they hold text, instead of running Go Back/Forward or a split.
+            if let text = window.firstResponder as? NSText,
                AddressFieldNavigation.isNavigationKeyEquivalent(
                    keyCode: event.keyCode,
                    characters: event.charactersIgnoringModifiers,
-                   modifiers: event.modifierFlags.rawValue
+                   modifiers: event.modifierFlags.rawValue,
+                   hasText: !text.string.isEmpty
                ) {
                 return event
             }
