@@ -108,6 +108,20 @@ struct ContainerExtensionsTests {
                                         storeInstalls: ["bitwarden": Set(containers)]) == hobbies)
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3172"))
+    func onlyTheRetiredImportStopsCountingInAContainer() {
+        let directory = URL(fileURLWithPath: "/Cra/Extensions", isDirectory: true)
+        func retired(_ location: Int, _ path: String, copies: Set<String> = []) -> Bool {
+            ContainerExtensions.isRetiredCopy(["location": location, "path": path], id: "op", directory: directory, copies: copies)
+        }
+        #expect(retired(8, "/Cra/Extensions/op"))
+        #expect(!retired(8, "/Cra/Extensions/op", copies: ["op"]))
+        #expect(!retired(8, "/Other/Extensions/op"))
+        #expect(!retired(8, "/Cra/Extensions/another"))
+        #expect(!retired(4, "/Cra/Extensions/op"))
+        #expect(!retired(1, "op/1.0_0"))
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/1535"))
     func theRecordReadsWhatItWrites() throws {
         let record = ContainerExtensions(installed: [work.directoryName: ["op"]])

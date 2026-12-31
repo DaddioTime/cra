@@ -63,7 +63,13 @@ extension ExtensionStore {
         defer { reconcilingContainers = false }
         // A container folder made since the last push: Chrome keeps its extensions too.
         pushManagedExtensions()
-        let has = Self.installedIDs(live)
+        var has = Self.installedIDs(live)
+        for entry in entries where entry.storeInstall != nil {
+            let id = entry.extensionID
+            if ContainerExtensions.isRetiredCopy(live[id] as? [String: Any], id: id, directory: Self.directory, copies: copyFolders) {
+                has.remove(id)
+            }
+        }
         let wanted = containerWanted
         let refusals = Self.loadRefusals()
         let plan = containerRecord.plan(container: folder, wanted: wanted.has, wantedOff: wanted.off, containerHas: has,
