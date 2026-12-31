@@ -1,6 +1,7 @@
 import AppKit
 import IOKit.pwr_mgt
 import Observation
+import Security
 import Sparkle
 
 /// Arc's SoftwareUpdaterClient, rebuilt from the same parts (docs/arc-reverse-engineering.md,
@@ -248,15 +249,15 @@ extension SoftwareUpdater {
     /// have gone back to sleep while Sparkle installed the update. Wait before AppKit and Chromium start:
     /// opening the profile without its Keychain key can cost every site its cookies. Leave the marker for
     /// prepareLaunchFlags, which also decides whether to bring the window forward.
-    static func waitForFullWakeAfterAutomaticUpdate(dataFolder: String? = ProcessInfo.processInfo.environment["CRA_DATA_DIR"],
+    static func waitToOpenProfileAfterAutomaticUpdate(dataFolder: String? = ProcessInfo.processInfo.environment["CRA_DATA_DIR"],
                                                     bundleID: String? = Bundle.main.bundleIdentifier,
                                                     defaults: UserDefaults = .standard,
                                                     pause: () -> Void = { Thread.sleep(forTimeInterval: 1) }) {
         guard UpdateMarker.isOurs(dataFolder: dataFolder, bundleID: bundleID),
               defaults.bool(forKey: Keys.autoRelaunch),
-              UpdateRestartHold.isDarkWake(capabilities: systemCapabilities()) else { return }
-        NSLog("Cra: automatic update relaunched during a dark wake, waiting to open the profile")
-        repeat { pause() } while UpdateRestartHold.isDarkWake(capabilities: systemCapabilities())
+              let reason = profileBlocker else { return }
+        NSLog("Cra: waiting to open the profile after an automatic update: %@", reason)
+        repeat { pause() } while profileBlocker != nil
     }
 
     /// Reads what the launch before this one noted: an update it was about to start (UpdateMarker), and that the restart was
@@ -657,7 +658,7 @@ extension SoftwareUpdater {
 
     /// Why the automatic restart waits, as far as Cra knows without asking the pages.
     private func restartBlocker(_ app: AppDelegate, media: Bool = true) -> String? {
-        if UpdateRestartHold.isDarkWake(capabilities: Self.systemCapabilities()) { return "the Mac is only half awake (dark wake)" }
+        if let reason = Self.profileBlocker { return reason }
         if let reason = app.autoUpdateBlocker() { return reason }
         if media, Self.holdsPowerAssertion { return "a page is playing media" }
         if UpdateRestartHold.downloadsSettling(lastEnded: DownloadHistory.shared.lastEnded, now: app.composition.clock.now) { return "a download just ended" }
@@ -688,6 +689,23 @@ extension SoftwareUpdater {
         guard let app = NSApp.delegate as? AppDelegate else { return }
         if let reason = restartBlocker(app, media: false) { return CraLog.note("restart hold \(label): \(reason)") }
         askPages(app) { CraLog.note("restart hold \(label): \($0 ?? "none")") }
+    }
+
+    private static var profileBlocker: String? {
+        UpdateRestartHold.profileBlocker(capabilities: systemCapabilities(), screenLocked: screenLocked(),
+                                         keychainLocked: keychainLocked())
+    }
+
+    static var screenLocked: () -> Bool = {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
+    /// The file-based default Keychain's lock bit only. No item lookup, password or unlock prompt.
+    /// Only queried while the screen is locked, on a pending automatic restart or its relaunch.
+    static var keychainLocked: () -> Bool? = {
+        var status: SecKeychainStatus = 0
+        guard SecKeychainGetStatus(nil, &status) == errSecSuccess else { return nil }
+        return status & kSecUnlockStateStatus == 0
     }
 
     /// What the Mac has awake now, for UpdateRestartHold.isDarkWake. Replaced in tests.

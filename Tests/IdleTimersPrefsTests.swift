@@ -243,8 +243,13 @@ enum IdleTimersPrefsTests {
         testCardLinksUnlockTheirSpaceFirst()
         testUpdateIsNotedAsCraStarts()
         testOnlyTheUpdatedCraTakesTheUpdateNote()
+        let screen = SoftwareUpdater.screenLocked, keychain = SoftwareUpdater.keychainLocked
+        SoftwareUpdater.screenLocked = { false }
+        SoftwareUpdater.keychainLocked = { false }
         testAutomaticRestartWaitsForPagesAndDownloads()
         testAutomaticRestartWaitsOutADarkWake()
+        SoftwareUpdater.screenLocked = screen
+        SoftwareUpdater.keychainLocked = keychain
         testTranslatedSitePromptsResetCoversContainers()
         print("Idle timers and prefs: \(checks) checks passed")
     }
@@ -1191,7 +1196,7 @@ enum IdleTimersPrefsTests {
         expect(installs == 1 && app.relaunches == 1, "with nothing to lose the update restarts Cra")
     }
 
-    /// In a dark wake macOS refuses the Keychain, so a Cra restarted then can't read its cookies' key (PR #3107): the
+    /// In a dark wake macOS cannot show a Keychain prompt, so a Cra restarted then can't read its cookies' key (PR #3107): the
     /// update waits for a full wake, also when the Mac fell asleep while the pages answered.
     @MainActor
     private static func testAutomaticRestartWaitsOutADarkWake() {
@@ -1210,12 +1215,15 @@ enum IdleTimersPrefsTests {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let marker = "automaticUpdateWillRelaunchApp"
+        SoftwareUpdater.screenLocked = { true }
+        SoftwareUpdater.keychainLocked = { true }
         var pauses = 0
         func launch(_ folder: String? = nil) {
-            SoftwareUpdater.waitForFullWakeAfterAutomaticUpdate(dataFolder: folder, bundleID: UpdateMarker.installedBundleID,
+            SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate(dataFolder: folder, bundleID: UpdateMarker.installedBundleID,
                                                                 defaults: defaults) {
                 pauses += 1
-                if pauses >= 2 { SoftwareUpdater.systemCapabilities = { 0b1111 } }
+                if pauses == 2 { SoftwareUpdater.systemCapabilities = { 0b1111 } }
+                if pauses >= 3 { SoftwareUpdater.keychainLocked = { false } }
             }
         }
         SoftwareUpdater.systemCapabilities = { 0b1001 }
@@ -1224,11 +1232,11 @@ enum IdleTimersPrefsTests {
         launch("/tmp/another-cra")
         expect(pauses == 0, "manual launches and separate data folders do not wait")
         launch()
-        expect(pauses == 2 && defaults.bool(forKey: marker), "only a full wake lets startup continue, with its marker intact")
+        expect(pauses == 3 && defaults.bool(forKey: marker), "startup waits through full wake for Keychain unlock and keeps the marker")
         launch()
         SoftwareUpdater.systemCapabilities = { nil }
         launch()
-        expect(pauses == 2, "full wake and unknown capabilities do not delay startup")
+        expect(pauses == 3, "a locked screen alone does not delay startup")
 
         let clock = ManualScheduler()
         let app = AppDelegate(clock: clock)
@@ -1247,6 +1255,13 @@ enum IdleTimersPrefsTests {
         SoftwareUpdater.systemCapabilities = { 0b1111 }
         clock.advance(by: 1)
         expect(app.pageQuestions.count == 1, "the next full wake goes on with it")
+        SoftwareUpdater.keychainLocked = { true }
+        app.pageQuestions.removeFirst()(false)
+        clock.advance(by: 1)
+        expect(app.pageQuestions.isEmpty && installs == 0, "a locked Keychain holds the update both after and before asking pages")
+        SoftwareUpdater.screenLocked = { false }
+        clock.advance(by: 1)
+        expect(app.pageQuestions.count == 1, "with a usable screen macOS can ask for a password")
         SoftwareUpdater.systemCapabilities = { 0b1001 }
         app.pageQuestions.removeFirst()(false)
         expect(installs == 0 && app.relaunches == 0, "asleep and in a dark wake by the time they answered, it waits again")

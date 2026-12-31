@@ -93,7 +93,7 @@ for name in TestHooks.variablesLeftOut(ProcessInfo.processInfo.environment.keys,
 }
 
 MainActor.assumeIsolated {
-    SoftwareUpdater.waitForFullWakeAfterAutomaticUpdate()
+    SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate()
 
     // Start-up phases count from here, before AppDelegate decodes the data folder's files.
     AutoFillHeuristics.install()
