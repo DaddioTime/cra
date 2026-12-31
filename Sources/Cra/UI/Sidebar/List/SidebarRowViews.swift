@@ -2893,6 +2893,21 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         return "\(closeButton.debugSymbol) \"\(kind.help)\""
     }
 
+    /// Scenarios (cra://debug?rowCloses=…&press=): the row hovered and its close button clicked.
+    func debugPressClose() {
+        list?.debugHover(self)
+        rebuildAccessories()
+        closeButton.action()
+    }
+
+    /// Scenarios (cra://debug?rowTitle=…&icon=1|0): the pointer on the row's icon, or on its middle; then the line under
+    /// the title.
+    func debugPointAtIcon(_ on: Bool) -> String {
+        list?.debugHover(self)
+        hoverMoved(to: NSPoint(x: on ? iconRegion.midX : bounds.midX, y: bounds.midY))
+        return shownSubtitle ?? "-"
+    }
+
     private func rebuildAccessories() {
         guard let m = model, list != nil else { return }
         let id = m.id

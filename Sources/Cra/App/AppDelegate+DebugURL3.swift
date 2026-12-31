@@ -314,7 +314,29 @@ extension AppDelegate {
                         CraLog.note("air traffic control editor visible: \(editor.visibleRect.contains(editor.bounds))")
                     }
                 }
-                if !held { window.close() }
+                guard editing else {
+                    if !held { window.close() }
+                    return
+                }
+                // Once a scroll to it has ended: whether the last route's address is in view in the list, then the picture again.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    func all(_ v: NSView) -> [NSTextField] { v.subviews.flatMap { ($0 as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? all($0) } }
+                    let last = all(host).max { a, b in
+                        let (x, y) = (host.convert(a.bounds, from: a).midY, host.convert(b.bounds, from: b).midY)
+                        return host.isFlipped ? x < y : x > y
+                    }
+                    // By its place: visibleRect isn't cut to a SwiftUI list. The sheet's footer takes the last 90 pt.
+                    let fromTop = last.map { f in
+                        let y = host.convert(f.bounds, from: f).midY
+                        return host.isFlipped ? y : host.bounds.height - y
+                    }
+                    CraLog.note("air traffic control last address: \(fromTop.map { $0 > 84 && $0 < host.bounds.height - 90 ? "in view" : "out of view at \(Int($0))" } ?? "none")")
+                    if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                        host.cacheDisplay(in: host.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+                    }
+                    if !held { window.close() }
+                }
             }
             return true
         }
@@ -649,6 +671,13 @@ extension AppDelegate {
             w.displayIfNeeded()
             let point = NSPoint(x: at[0], y: w.frame.height - at[1])
             CraLog.note("titlebar drag at \(Int(at[0])),\(Int(at[1])): \(inTitlebarDragRegion(point, in: w))")
+            return true
+        }
+        // pageTopDrag=<label>: for every visible pane, whether a drag of its page's top moves the window (the setting
+        // "Drag the window by the top of a page", and never while a page fills the screen).
+        if let label = dict["pageTopDrag"] {
+            let cards = main.shell.paneCards.filter { $0.pageTopGrabber.superview != nil }
+            CraLog.note("page top drag \(label): \(cards.isEmpty ? "no page" : cards.map { $0.pageTopGrabber.isEnabled() ? "1" : "0" }.joined(separator: ","))")
             return true
         }
         // paneBarTitlebarDrag=<label> (#2711): for every visible pane's toolbar, whether it excludes itself from

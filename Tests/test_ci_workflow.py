@@ -74,6 +74,44 @@ def needs(*paths, arch_code=""):
     return {k: out[k] == "true" for k in ("app", "ios", "arch")}
 
 
+def release_commands():
+    """Every `gh release create` in scripts/ and the workflows, as (file, the whole command on one line)."""
+    found = []
+    for path in sorted([*ROOT.glob("scripts/**/*"), *ROOT.glob(".github/**/*")]):
+        if not path.is_file() or path.suffix not in (".sh", ".yml", ".yaml", ".py", ""):
+            continue
+        text = path.read_text(errors="replace").replace("\\\n", " ")
+        found += [(str(path.relative_to(ROOT)), line.strip()) for line in text.splitlines()
+                  if re.search(r"gh release create|[\"']release[\"'],\s*[\"']create[\"']", line)
+                  and not line.lstrip().startswith("#")]
+    return found
+
+
+class LatestReleaseTests(unittest.TestCase):
+    """Every installed Cra reads its update feed from releases/latest/download/appcast.xml, and the website and README
+    download from there. A release that isn't the Mac app must never become the latest one, or updates and downloads
+    stop for everyone."""
+
+    def test_only_the_mac_release_can_be_the_latest_one(self):
+        commands = release_commands()
+        self.assertIn(".github/workflows/release.yml", [f for f, _ in commands], "the Mac release is no longer found")
+        for file, command in commands:
+            if file == ".github/workflows/release.yml":
+                continue
+            with self.subTest(file=file):
+                self.assertIn("--prerelease", command)
+                self.assertIn("--latest=false", command)
+
+    def test_nothing_else_makes_a_release_the_latest(self):
+        for path in [*ROOT.glob("scripts/**/*.sh"), *ROOT.glob("scripts/**/*.py"), *ROOT.glob(".github/**/*.yml")]:
+            with self.subTest(file=str(path.relative_to(ROOT))):
+                self.assertNotRegex(path.read_text(errors="replace"), r"--latest(?!=false)\b|make_latest|action-gh-release")
+
+    def test_the_mac_release_workflow_starts_on_v_tags_alone(self):
+        release = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertRegex(release, r'tags: \["v\*"\]')
+
+
 class CIChangesTests(unittest.TestCase):
     """Which macOS jobs a push or pull request takes (18 Dec 2026: jobs ran 5-14 min but waited 10-50 for a runner,
     and every run took four). A job left out must be one that can't fail on the change."""
@@ -87,6 +125,10 @@ class CIChangesTests(unittest.TestCase):
 
     def test_the_iphone_app_alone_skips_the_mac_builds(self):
         self.assertEqual(needs("iOS/Cra/App.swift"), {"app": False, "ios": True, "arch": False})
+
+    def test_the_app_for_other_systems_builds_neither_the_mac_app_nor_the_iphone(self):
+        self.assertEqual(needs("desktop/src/main.rs"), {"app": False, "ios": False, "arch": False})
+        self.assertTrue(needs("desktop/src/main.rs", "Sources/Cra/App/main.swift")["app"], "a Mac change beside it still builds")
 
     def test_tests_and_text_build_nothing_but_still_run_tests(self):
         # The Tests job has no condition: it always runs.

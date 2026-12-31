@@ -703,6 +703,10 @@ extension AppDelegate {
             return true
         }
         if dict["calendarTick"] != nil { NotificationCenter.default.post(name: LiveCalendarClient.changed, object: nil); return true }
+        if let label = dict["tileCountdowns"] {
+            CraLog.note("tile countdowns \(label): \(FavoritesGridView.debugCountdowns(ui: main.sidebarUI))")
+            return true
+        }
         if let button = dict["meetingPress"] { FavoritesGridView.debugPressMeeting(space: store.focusedSpaceID, button); return true }
         if let label = dict["meetingRow"] {
             let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []

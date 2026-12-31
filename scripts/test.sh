@@ -41,6 +41,14 @@ suite "Settings search index parser (#1089)" python3 Tests/test_settings_index.p
 suite "Translations: stale keys, placeholders, shipped list (#240)" python3 -I scripts/l10n.py check
 suite "Translation checker (#240)" python3 Tests/test_l10n.py
 suite "Web features check" python3 Tests/test_web_features.py
+suite "Recorded core cases (script)" python3 Tests/test_core_cases.py
+suite "Every behaviour has a check" python3 -I scripts/behaviours.py
+suite "Behaviour list check" python3 Tests/test_behaviours.py
+suite "Behaviour trace" python3 Tests/test_behaviour_trace.py
+suite "Slower than the baseline" python3 Tests/test_slower.py
+suite "Animations a scenario starts" python3 Tests/test_motions.py
+suite "Deliberate faults" python3 Tests/test_faults.py
+suite "Films of a window compared" python3 Tests/test_outside.py
 suite "Harness list" python3 Tests/test_harnesses.py
 suite "CI workflow" python3 Tests/test_ci_workflow.py
 suite "Draft housekeeping" python3 Tests/test_draft_housekeeping.py
@@ -95,6 +103,7 @@ if [ "${1:-}" != core ]; then
   suite "Extension popup window" scripts/test-extension-popup-window.sh
   suite "Peek dismiss panel" scripts/test-peek-dim-panel.sh
   suite "Shiny toast" scripts/test-shiny-toast.sh
+  suite "Log of animations" scripts/test-motion-log.sh
   suite "Docked window accessibility" scripts/test-docked-window-accessibility.sh
   suite "Page host strip (crash-page-host-layout-loop)" scripts/test-page-host-windows.sh
   suite "Exception diagnostics" scripts/test-exception-diagnostics.sh
@@ -142,6 +151,7 @@ if [ "${1:-}" != core ]; then
   suite "Command bar typing undo" scripts/test-field-typing-undo.sh
   suite "No AutoFill panel over fields" scripts/test-autofill-heuristics.sh
   suite "Input methods past a field's text" scripts/test-text-input-bounds.sh
+  suite "Recorded core cases" scripts/test-core-cases.sh
   suite "Folder glyph" scripts/test-folder-glyph.sh
   suite "Arc glass" scripts/test-arc-glass.sh
   suite "Tidy title layout" scripts/test-tidy-title-layout.sh

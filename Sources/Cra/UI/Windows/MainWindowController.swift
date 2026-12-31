@@ -1745,7 +1745,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             TidyDownloadsService.shared.cancel(download.identifier, window: windowID)
             if sidebarUI.recentDownload?.id == download.identifier, !finishedDownloads.contains(download.identifier) {
                 DownloadHistory.shared.cancelBin(window: windowID)
-                withAnimation(.easeOut(duration: 0.15)) { sidebarUI.recentDownload = nil }
+                withMotion(.easeOut(duration: 0.15)) { sidebarUI.recentDownload = nil }
             }
             return
         }
@@ -1899,7 +1899,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             // Aim at the bin's centre (screen coordinates are y-up, the offset is SwiftUI's y-down).
             let glyph = host.convertToScreen(anchor.convert(anchor.bounds, to: nil))
             let bin = NSPoint(x: glyph.midX + LibraryButtonView.binOffset.width, y: glyph.midY - LibraryButtonView.binOffset.height)
-            DownloadFlight.launch(over: window, from: NSEvent.mouseLocation, to: bin)
+            DownloadFlight.launch(over: window, from: PointerHover.throwing(in: window), to: bin)
             CraLog.note("Download \(download.identifier) flight: thrown")
         } else {
             CraLog.note("Download \(download.identifier) flight: none (visible=\(window?.isVisible == true ? 1 : 0) onSpace=\(onSpace ? 1 : 0) library=\(shown ? 1 : 0)\(byAddress ? " address=1" : ""))")
@@ -1926,7 +1926,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             }
         landing.onClose = { [weak self] in self?.downloadLanding = nil }
         downloadLanding = landing
-        landing.land(after: thrown ? DownloadFlight.launch(over: window, from: NSEvent.mouseLocation, to: landing.badgeCentre,
+        landing.land(after: thrown ? DownloadFlight.launch(over: window, from: PointerHover.throwing(in: window), to: landing.badgeCentre,
                                                            landed: DownloadLandingButton.badge) : DownloadLandingButton.slide)
         CraLog.note("Download \(id) flight: \(thrown ? "thrown at" : "lands on") the page's Library button")
         return true
@@ -1940,7 +1940,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self, !self.isTornDown, self.sidebarUI.recentDownload?.id == id else { return }
             DownloadHistory.shared.whenBinCanHide(window: self.windowID) { [weak self] in
                 guard let self, self.sidebarUI.recentDownload?.id == id else { return }
-                withAnimation(.easeOut(duration: 0.15)) { self.sidebarUI.recentDownload = nil }
+                withMotion(.easeOut(duration: 0.15)) { self.sidebarUI.recentDownload = nil }
             }
         }
     }
@@ -1950,7 +1950,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard let recent = sidebarUI.recentDownload,
               DownloadBin.hidingTakesBin(row, binID: recent.id, binPath: recent.path) else { return }
         DownloadHistory.shared.cancelBin(window: windowID)
-        withAnimation(.easeOut(duration: 0.15)) { sidebarUI.recentDownload = nil }
+        withMotion(.easeOut(duration: 0.15)) { sidebarUI.recentDownload = nil }
     }
 
     private var finishedDownloads: Set<UInt32> = []
@@ -2369,6 +2369,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     var debugImportWindow: NSWindow? { importWindow?.window }
     func debugImportList() -> String { importWindow?.debugShowSources() ?? "no import window" }
     func debugImportPreview(_ action: String) -> String { importWindow?.debugPreview(action) ?? "no import window" }
+    func debugImportStep(_ step: String) -> String { importWindow?.debugGo(to: step) ?? "no import window" }
     func debugImportPrivacy() -> String { importWindow?.debugShowPrivacy() ?? "no import window" }
     func debugImportPrivacyTick(_ row: String) -> String { importWindow?.debugTickPrivacy(row) ?? "no import window" }
     func debugImportDefaultBrowserStep(_ action: String) -> String { importWindow?.debugDefaultBrowserStep(action) ?? "no import window" }

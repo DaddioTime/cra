@@ -960,6 +960,10 @@ final class FavoritesGridView: NSView {
     static func debugOpenSlot(space: UUID, slot: Int?) {
         guard let grid = all.allObjects.first(where: { $0.spaceID == space && $0.window?.isVisible == true }) else { return }
         grid.drop = slot.map { Drop(id: UUID(), slot: $0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            let slots = grid.order.compactMap { grid.tiles[$0] }.map { String(Int($0.frame.minX)) }
+            CraLog.note("favorite slot \(slot.map(String.init) ?? "none"): tiles at \(slots.joined(separator: ","))")
+        }
     }
 
     /// `cra://debug?favoritesDropTarget=<label>` (#1095): what a tab dragged to the middle of the focused space's
@@ -1159,6 +1163,12 @@ final class FavoritesGridView: NSView {
     static func keyRingFavorites(ui: SidebarUIState, space: UUID) -> [UUID] {
         guard let g = all.allObjects.first(where: { $0.ui === ui && $0.spaceID == space && $0.window != nil }) else { return [] }
         return g.order.filter { (g.tiles[$0]?.frame.height ?? 0) > 0 && g.tiles[$0]?.isHidden == false }
+    }
+
+    /// `cra://debug?tileCountdowns=<label>`: what each tile of the window's favorites counts down to ("-": nothing).
+    static func debugCountdowns(ui: SidebarUIState) -> String {
+        guard let grid = all.allObjects.first(where: { $0.ui === ui && $0.window?.isVisible == true }) else { return "no favorites" }
+        return grid.tiles.values.map { $0.debugCountdown }.sorted().joined(separator: ",")
     }
 
     /// Scenarios (cra://debug?keyRing=, #1387): the favorites that draw ⌃Space's ring, by title.
@@ -3376,6 +3386,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         guard let url = liveCalendarURL, let store = grid?.store else { return [] }
         return LiveCalendarClient.shared.state(for: url, profilePath: store.profilePath(item: itemID))?.events ?? []
     }
+
+    var debugCountdown: String { countdown.isHidden ? "-" : shownCountdown ?? "-" }
 
     private var countdownText: String? {
         guard let store = grid?.store, store.settings.calendarTimeToNextMeeting, liveCalendarURL != nil else { return nil }

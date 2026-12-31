@@ -112,7 +112,7 @@ extension MainWindowController {
         if opening { closeSidebarHoverCards() }
         let resize = !opening && sidebarUI.libraryPage.map(libraryWidth) != libraryWidth(page)
         if sidebarUI.libraryPage != page { dismissSpaceStyleEditor() }
-        withAnimation(.easeOut(duration: 0.05)) { sidebarUI.libraryPage = page }
+        withMotion(.easeOut(duration: 0.05)) { sidebarUI.libraryPage = page }
         if resize {
             shell.sidebarWidth = libraryWidth(page)
             shell.animateSidebar(visible: true, floating: false, fullscreen: shell.contentFullscreen, width: shell.sidebarWidth, duration: 0.1)
@@ -148,7 +148,7 @@ extension MainWindowController {
     func closeLibrary(focusingPage: Bool = true) {
         guard sidebarUI.libraryPage != nil else { return }
         dismissSpaceStyleEditor()
-        withAnimation(.easeOut(duration: 0.1)) { sidebarUI.libraryPage = nil }
+        withMotion(.easeOut(duration: 0.1)) { sidebarUI.libraryPage = nil }
         shell.sidebarResizable = true
         let width = CGFloat(store.prefs.sidebarWidth)
         shell.sidebarWidth = width
@@ -439,7 +439,7 @@ extension MainWindowController {
             return
         }
         let group = sidebarUI.group(for: id, in: store)
-        withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+        withMotion(.snappy(duration: 0.22, extraBounce: 0)) {
             if group.count == 1, store.isPinned(id), selectedTabID != id {
                 store.archiveTab(id, reason: .manual)
             } else {

@@ -132,6 +132,7 @@ the save panel.
     scripts/test.sh                  # everything below except the smoke test, about a minute
     scripts/test.sh core             # only Packages/CraCore
     scripts/test-scenario-files.sh   # snapshot and crash-report filenames with spaces and newlines
+    scripts/test-core-cases.sh       # CraCore still answers its recorded cases; CRA_CASES_RECORD=1 writes new answers
     scripts/test-folder-glyph.sh      # folder emblems: layer projection, colors and Retina resolution
     Tests/smoke-launch.sh            # launches build/Cra.app three times, about 30 s
     scripts/scenario.sh all          # user journeys in build/Cra.app, about 6 minutes
@@ -328,6 +329,8 @@ what one look costs (one claim on the file coordinator, about a millisecond) is 
   shows the emoji's whole picture, in the same place (#399).
 - `scripts/test-permission-prompt.sh`: the permission prompt's real buttons, popover and card, under mouse events that carry
   their own times: Allow ignores a press begun in the first half second (`PromptAcceptDelay`), Not Now answers at once.
+- `scripts/test-motion-log.sh`: what the log of animations (`CRA_MOTION_LOG`) says of each kind, word for word, and Reduce
+  Motion as a scenario sets it.
 - `scripts/test-shiny-toast.sh`: the toast's own layers in a window that is never ordered in: cut by a
   narrow window, its text (and the words after a key cap) ends in "…" before Stop Loading and the ✕;
   whole again in a wide one, its text has its full width and is drawn as before.

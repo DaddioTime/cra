@@ -280,6 +280,7 @@ MainActor.assumeIsolated {
         // applicationDidFinishLaunching, but bootstrapping is idempotent either way.
         DispatchQueue.main.async { delegate.bootstrapIfNeeded() }
         HitchMonitor.startIfRequested()
+        MotionLog.startIfAsked()
     }
     // Chromium features for this macOS (ChromiumStartFeatures): no occlusion checker on 27 (#848), macOS's share
     // picker from 15 (#1194), installed sites' notifications under their own icons (#2071),

@@ -400,10 +400,6 @@ raw-observation-tracking	UI/Windows/LittleToolbarView.swift	1
 raw-observation-tracking	UI/Windows/LittleWindowController+Toolbar.swift	1
 raw-observation-tracking	UI/Windows/MainWindowController+CommandBar.swift	1
 raw-observation-tracking	UI/Windows/MainWindowController+Observation.swift	1
-reduce-motion-direct-read	UI/AskOnPageCard.swift	4
-reduce-motion-direct-read	UI/Boosts/BoostEditor.swift	1
-reduce-motion-direct-read	UI/Settings/MemberCardView.swift	1
-reduce-motion-direct-read	UI/Windows/SpaceStyleEditor.swift	6
 sidebar-responsive-scrolling	UI/Sidebar/FolderPreview.swift	1
 wait-before-readout	Tests/Scenarios/agent-card-sidebar.scenario	1
 wait-before-readout	Tests/Scenarios/agent-page-glow.scenario	1

@@ -402,11 +402,11 @@ private struct BrowserCard: View {
         .frame(width: ImportMetrics.card.width, height: ImportMetrics.card.height)
         .contentShape(shape)
         .onHover { hover = $0 }
-        .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
+        .onTapGesture { withMotion(.easeOut(duration: 0.18)) { model.select(source) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(available ? source.rawValue : L10n.tr("\(source.rawValue), \(source.isInstalled ? L10n.tr("Nothing to import") : L10n.tr("Not on this Mac"))"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
+        .accessibilityAction { withMotion(.easeOut(duration: 0.18)) { model.select(source) } }
     }
 }
 
@@ -466,10 +466,10 @@ struct SelectableRow<Content: View>: View {
         .overlay(shape.strokeBorder(c.rowBorder, lineWidth: 0.5))
         .contentShape(shape)
         .onHover { hover = $0; onHover($0) }
-        .onTapGesture { if !disabled { withAnimation(.easeOut(duration: 0.15)) { toggle() } } }
+        .onTapGesture { if !disabled { withMotion(.easeOut(duration: 0.15)) { toggle() } } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(checked ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { if !disabled { withAnimation(.easeOut(duration: 0.15)) { toggle() } } }
+        .accessibilityAction { if !disabled { withMotion(.easeOut(duration: 0.15)) { toggle() } } }
     }
 }
 
@@ -549,7 +549,7 @@ struct CategoryTile: View {
         .frame(width: ImportMetrics.card.width, height: height)
         .background(shape.fill(hover && report != nil ? c.cardHover : .clear))
         .overlay(shape.strokeBorder(c.tileBorder, lineWidth: 1))
-        .animation(.easeOut(duration: 0.2), value: category.state)
+        .motion(.easeOut(duration: 0.2), value: category.state)
         .contentShape(shape)
         .onHover { hover = $0 }
         .onTapGesture { if report != nil { showsSkipped = true } }

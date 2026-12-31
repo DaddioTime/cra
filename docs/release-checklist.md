@@ -699,7 +699,10 @@ built release app with a test profile. Note anything that fails in the release's
   the new version, both sites are still signed in, and no "Cra couldn’t access your Keychain" came up. When it had to wait,
   cra.log says "launch: waiting to open the profile after an automatic update" with the reason, then "launch: the automatic
   update can now check Safe Storage". `SafeStorageTests`, `IdleTimersPrefsTests` and `test-update-newest.sh wake` pin the rest.
-
+- **Tidy Tab Titles' sparks** (behaviour: TabRowView.sparkles): pin a tab with a long title with Tidy Tab Titles on: small dots
+  twinkle along the row while the new title sweeps in, and all go when it's there (about half a second).
+- **Reveal Cra Data** (behaviour: revealData): Help ▸ Troubleshooting ▸ Reveal Cra Data opens the Finder with Cra's data
+  folder selected. A scenario can't run it on a Mac in use: the Finder would come to the front.
 - **#1793, the first release on Chrome's entitlements** (no hardened-runtime exception on the app, JIT on the Renderer
   and GPU helpers only, library validation off on the plain helper only; `scripts/check-hardened-runtime.sh` stops a
   signed build that claims more; on a Developer ID debug build a page's JavaScript ran, WebGL 2 drew and Google's

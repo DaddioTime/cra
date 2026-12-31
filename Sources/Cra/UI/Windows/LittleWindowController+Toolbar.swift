@@ -171,6 +171,13 @@ extension LittleWindowController {
         case "in":
             barTracker.reset()
             apply(nil, animated: false)
+        // As the pointer brings it out and lets it go: it slides, and the traffic lights fade with it.
+        case "slideOut":
+            barTracker.bringOut()
+            apply(nil)
+        case "slideIn":
+            barTracker.reset()
+            apply(nil)
         // The keyboard focus on the bar's leftmost button that takes it, as Tab puts it there with Full
         // Keyboard Access (a Peek's bar), and away from the bar again.
         case "focus":
