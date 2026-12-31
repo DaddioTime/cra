@@ -5,6 +5,7 @@
   "AdaptiveDarkPolicy.Plan": {"source": "DarkWebsites.swift", "struct": {"dark": "Bool", "everywhere": "Bool", "sites": "[String: Bool]", "lightSubdomainHosts": "[String]"}, "made from": [["dark", "Bool"], ["everywhere", "Bool"], ["sites", "[String: Bool]"], ["lightSubdomainHosts", "[String]"]]},
   "AdaptiveDarkPolicy.SiteChoice": {"source": "DarkWebsites.swift", "enum": {"default": null, "on": null, "off": null}},
   "AddressBarPlacement": {"source": "AddressBarPlacement.swift", "enum": {"sidebar": null, "toolbar": null}},
+  "AddressFieldNavigation.CompletionCommand": {"source": "AddressFieldNavigation.swift", "enum": {"acceptToEnd": null, "collapseToStart": null}},
   "AppHiddenPages.DisplaySleepEvent": {"source": "AppHiddenPages.swift", "enum": {"initial": [["", "AppHiddenPages.DisplaySleepState"]], "didSleep": null, "didWake": null, "recheck": [["", "AppHiddenPages.DisplaySleepState"], ["settled", "Bool"]]}},
   "AppHiddenPages.DisplaySleepState": {"source": "AppHiddenPages.swift", "enum": {"asleep": null, "awake": null, "unknown": null}},
   "AppIconBundle.Change": {"source": "AppIconBundle.swift", "enum": {"takeOff": null, "none": null}},
