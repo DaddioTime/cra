@@ -49,6 +49,7 @@ BrowsingDataClear.swift	BrowsingDataClear.keptArchive(_:clearing:on:spaceProfile
 CalendarPreview.swift	CalendarPreview.initialScroll(now:calendar:hourHeight:)	Calendar has no written form here
 CalendarPreview.swift	CalendarPreview.layout(_:day:calendar:hourHeight:minHeight:)	Calendar has no written form here
 CalendarPreview.swift	CalendarPreview.nextCall(in:now:calendar:)	Calendar has no written form here
+CalendarPreview.swift	CalendarPreview.rows(to:day:calendar:)	Calendar has no written form here
 CalendarPreview.swift	CalendarPreview.timeRange(_:locale:)	Locale has no written form here
 CardShadow.swift	CardShadow.mask(card:cornerRadius:)	CGPath has no written form here
 ChromeCommandPages.swift	ChromeCommandPages.order(front:sameWindow:elsewhere:)	its call doesn't compile: static method 'order(front:sameWindow:elsewhere:)' requires that 'String' be a class type

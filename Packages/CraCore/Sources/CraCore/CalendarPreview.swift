@@ -161,6 +161,16 @@ public enum CalendarPreview {
         return max(0, CGFloat(hour) * hourHeight - 13)
     }
 
+    /// How far down `day`'s timeline `date` is, in hour rows: by the clock, so an event stays at its label on the days the
+    /// clocks change, which last 23 or 25 hours under the same 24 rows (GitHub #3231). 0 before the day, 24 after it.
+    public static func rows(to date: Date, day: Date, calendar: Calendar = .current) -> CGFloat {
+        let start = calendar.startOfDay(for: day)
+        guard date > start else { return 0 }
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start), date < end else { return 24 }
+        let clock = calendar.dateComponents([.hour, .minute, .second], from: date)
+        return CGFloat(clock.hour ?? 0) + CGFloat((clock.minute ?? 0) * 60 + (clock.second ?? 0)) / 3600
+    }
+
     /// A timed event on the day's timeline: points from the top of midnight, its width share and
     /// column (Arc's CalendarLayout: events that overlap share the row side by side).
     public struct Placement: Equatable, Sendable {
@@ -176,7 +186,7 @@ public enum CalendarPreview {
         guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return [] }
         let timed = events.filter { !$0.allDay && $0.end > dayStart && $0.start < dayEnd }
             .sorted { ($0.start, $1.end) < ($1.start, $0.end) }
-        func y(_ d: Date) -> CGFloat { CGFloat(min(max(d, dayStart), dayEnd).timeIntervalSince(dayStart) / 3600) * hourHeight }
+        func y(_ d: Date) -> CGFloat { rows(to: d, day: day, calendar: calendar) * hourHeight }
 
         var out: [Placement] = []
         var group: [Placement] = []

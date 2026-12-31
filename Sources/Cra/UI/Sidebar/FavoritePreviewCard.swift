@@ -788,7 +788,7 @@ struct CalendarPreviewView: View {
     }
 
     private func nowY(_ hour: CGFloat) -> CGFloat {
-        CGFloat(now.timeIntervalSince(Calendar.current.startOfDay(for: now)) / 3600) * hour
+        CalendarPreview.rows(to: now, day: now) * hour
     }
 
     private func nowLine(width: CGFloat) -> some View {

@@ -151,6 +151,26 @@ struct CalendarPreviewTests {
         #expect(placed[3].height == 18, "a five-minute event keeps a readable height")
     }
 
+    /// The days the clocks change in Los Angeles (asahasrabuddhe, #3231): a 3 PM event is at the 3 PM label, not an hour
+    /// off, and so is the line for the time now.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3231"), arguments: [(2027, 3, 14), (2027, 11, 7), (2027, 6, 1)])
+    func anEventStaysAtItsHourWhenTheClocksChange(year: Int, month: Int, day: Int) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        func at(_ hour: Int, _ minute: Int = 0) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)))
+        }
+        let early = CalendarPreview.Event(title: "Early", start: try at(0, 30), end: try at(1))
+        let call = CalendarPreview.Event(title: "Call", start: try at(15), end: try at(16, 30))
+        let late = CalendarPreview.Event(title: "Late", start: try at(23), end: try at(23).addingTimeInterval(7200))
+        let placed = CalendarPreview.layout([late, call, early], day: try at(12), calendar: calendar, hourHeight: 42)
+        #expect(placed.map(\.top) == [21, 15 * 42, 23 * 42])
+        #expect(placed.map(\.height) == [21, 63, 42], "the last one ends with the day")
+        #expect(CalendarPreview.rows(to: try at(15, 45), day: try at(12), calendar: calendar) == 15.75)
+        let before = CalendarPreview.rows(to: try at(0).addingTimeInterval(-60), day: try at(12), calendar: calendar)
+        #expect(before == 0)
+    }
+
     static let meeting = CalendarPreview.Event(title: "Standup", start: at(9), end: at(9, 15), meetingURL: "https://meet.google.com/x")
 
     /// Arc's default is Two Minutes Before; the link stays until the meeting ends.
