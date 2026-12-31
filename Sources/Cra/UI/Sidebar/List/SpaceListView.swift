@@ -2867,11 +2867,11 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// waits for the pointer to rest. A background copy never shows that tip: the controller checks the real pointer.
     func debugAsksTip(for row: SidebarRowView) -> Bool { tipTarget === row }
 
-    /// Recrossing the same row after a cancelled swipe must begin a fresh preview hover.
-    func clearFolderPreviewHover() {
-        guard hovered?.previewFolderID != nil else { return }
+    /// The sidebar slides away under a card: recrossing the same row after a cancelled swipe must begin a fresh hover.
+    func clearHover() {
         hovered?.isHovered = false
         hovered = nil
+        previewRow = nil
     }
 
     private func hoverAt(_ windowPoint: NSPoint?) {

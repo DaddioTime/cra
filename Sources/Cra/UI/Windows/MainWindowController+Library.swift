@@ -109,7 +109,7 @@ extension MainWindowController {
         let page = offeredLibraryPage(page)
         sidebarUI.lastLibraryPage = page.remembered
         let opening = sidebarUI.libraryPage == nil
-        if opening { FolderPreviewController.shared.sidebarWillMove(sidebarUI) }
+        if opening { closeSidebarHoverCards() }
         let resize = !opening && sidebarUI.libraryPage.map(libraryWidth) != libraryWidth(page)
         if sidebarUI.libraryPage != page { dismissSpaceStyleEditor() }
         withAnimation(.easeOut(duration: 0.05)) { sidebarUI.libraryPage = page }
@@ -588,8 +588,16 @@ extension MainWindowController {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func beginSpaceSwipe() {
+    /// The cards beside the sidebar's rows go before the sidebar slides, to the Library or another space: they stay where
+    /// they are, and a pointer that holds still never leaves their row (#3210).
+    private func closeSidebarHoverCards() {
         FolderPreviewController.shared.sidebarWillMove(sidebarUI)
+        TabHoverCardController.shared.sidebarWillMove(sidebarUI)
+        FavoritePreviewCard.shared.sidebarWillMove(in: window)
+    }
+
+    private func beginSpaceSwipe() {
+        closeSidebarHoverCards()
         swipeKnobReveal?.cancel()
         swipeKnobReveal = nil
         listKnob.beganSpaceSwipe()
@@ -780,6 +788,7 @@ extension MainWindowController {
     /// A mouse's back button over the floating sidebar: the same way in, from rest.
     private func slideLibraryFromHidden() {
         guard hiddenLibrary == nil else { return }
+        closeSidebarHoverCards()
         prepareHiddenLibraryReveal(sidebarUI.lastLibraryPage)
         guard hiddenLibrary != nil else { return showLibrary(sidebarUI.lastLibraryPage) }
         settleLibrary(from: 0, velocity: 0, to: 1)
@@ -955,6 +964,7 @@ extension MainWindowController {
         }
         let from: CGFloat = sidebarUI.libraryPage == nil ? 0 : 1
         guard from != target else { return }
+        closeSidebarHoverCards()
         prepareLibraryReveal(sidebarUI.libraryPage ?? sidebarUI.lastLibraryPage, fade: .button)
         setLibraryReveal(from)
         settleLibrary(from: from, velocity: 0, to: target)
@@ -1129,7 +1139,7 @@ extension MainWindowController {
         let page = menu
             ? WheelSpaceSwitch.menuTarget(step: step, index: index, count: order.count, inLibrary: inLibrary, libraryAllowed: libraryAllowed)
             : WheelSpaceSwitch.target(step: step, index: index, count: order.count, inLibrary: inLibrary, libraryAllowed: libraryAllowed)
-        if page != nil { FolderPreviewController.shared.sidebarWillMove(sidebarUI) }
+        if page != nil { closeSidebarHoverCards() }
         switch page {
         case .space(let i): store.focusSpace(order[i], window: windowID)
         case .openLibrary where shell.floatingSidebar: slideLibraryFromHidden()

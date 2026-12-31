@@ -78,13 +78,13 @@ final class FolderPreviewController {
     /// The controller is shared, so a transition in another browser window leaves it alone.
     func sidebarWillMove(_ ui: SidebarUIState) {
         if pendingList?.ui === ui {
-            pendingList?.clearFolderPreviewHover()
+            pendingList?.clearHover()
             showWork?.cancel()
             showWork = nil
             pendingList = nil
         }
         if list?.ui === ui {
-            list?.clearFolderPreviewHover()
+            list?.clearHover()
             close(keepingNext: true, animated: false)
         }
     }
