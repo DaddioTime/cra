@@ -244,6 +244,21 @@ extension SoftwareUpdater {
     /// Shortens every wait of the automatic restart to this many seconds, for testing.
     private var quickRestart: TimeInterval? { ProcessInfo.processInfo.environment["CRA_UPDATE_IDLE_SECONDS"].flatMap(TimeInterval.init) }
 
+    /// The old Cra decides when to quit. It may predate the dark wake check (#3107), or the Mac may
+    /// have gone back to sleep while Sparkle installed the update. Wait before AppKit and Chromium start:
+    /// opening the profile without its Keychain key can cost every site its cookies. Leave the marker for
+    /// prepareLaunchFlags, which also decides whether to bring the window forward.
+    static func waitForFullWakeAfterAutomaticUpdate(dataFolder: String? = ProcessInfo.processInfo.environment["CRA_DATA_DIR"],
+                                                    bundleID: String? = Bundle.main.bundleIdentifier,
+                                                    defaults: UserDefaults = .standard,
+                                                    pause: () -> Void = { Thread.sleep(forTimeInterval: 1) }) {
+        guard UpdateMarker.isOurs(dataFolder: dataFolder, bundleID: bundleID),
+              defaults.bool(forKey: Keys.autoRelaunch),
+              UpdateRestartHold.isDarkWake(capabilities: systemCapabilities()) else { return }
+        NSLog("Cra: automatic update relaunched during a dark wake, waiting to open the profile")
+        repeat { pause() } while UpdateRestartHold.isDarkWake(capabilities: systemCapabilities())
+    }
+
     /// Reads what the launch before this one noted: an update it was about to start (UpdateMarker), and that the restart was
     /// automatic. The arguments are the tests'.
     func prepareLaunchFlags(environment: [String: String] = ProcessInfo.processInfo.environment, defaults d: UserDefaults = .standard,

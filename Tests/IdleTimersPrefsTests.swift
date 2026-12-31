@@ -1205,6 +1205,31 @@ enum IdleTimersPrefsTests {
             SoftwareUpdater.systemCapabilities = read
             for key in ["automaticUpdateWillRelaunchApp", "updateSummaryPendingBuild"] { UserDefaults.standard.removeObject(forKey: key) }
         }
+        // The older build may already have handed off to Sparkle when the Mac goes to sleep.
+        let suite = "CraWakeTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let marker = "automaticUpdateWillRelaunchApp"
+        var pauses = 0
+        func launch(_ folder: String? = nil) {
+            SoftwareUpdater.waitForFullWakeAfterAutomaticUpdate(dataFolder: folder, bundleID: UpdateMarker.installedBundleID,
+                                                                defaults: defaults) {
+                pauses += 1
+                if pauses >= 2 { SoftwareUpdater.systemCapabilities = { 0b1111 } }
+            }
+        }
+        SoftwareUpdater.systemCapabilities = { 0b1001 }
+        launch()
+        defaults.set(true, forKey: marker)
+        launch("/tmp/another-cra")
+        expect(pauses == 0, "manual launches and separate data folders do not wait")
+        launch()
+        expect(pauses == 2 && defaults.bool(forKey: marker), "only a full wake lets startup continue, with its marker intact")
+        launch()
+        SoftwareUpdater.systemCapabilities = { nil }
+        launch()
+        expect(pauses == 2, "full wake and unknown capabilities do not delay startup")
+
         let clock = ManualScheduler()
         let app = AppDelegate(clock: clock)
         let updater = SoftwareUpdater()
