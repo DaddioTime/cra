@@ -59,6 +59,7 @@ struct SafeStorageTests {
 
     static func main() {
         run("automaticRelaunchNeedsTheExistingItem", automaticRelaunchNeedsTheExistingItem)
+        run("automaticRelaunchStartsWithoutAnItem", automaticRelaunchStartsWithoutAnItem)
         run("markerWriteFailureStillSetsUsesKeychain", markerWriteFailureStillSetsUsesKeychain)
         run("prepareWithAndWithoutMarkerWhenProfileBusy", prepareWithAndWithoutMarkerWhenProfileBusy)
         run("prepareWithoutTheKeychainKeyNeverTouchesIt", prepareWithoutTheKeychainKeyNeverTouchesIt)
@@ -175,7 +176,7 @@ struct SafeStorageTests {
             SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { true }, readSecret: { testSecret })
             let saved = try Data(contentsOf: db)
             var reads = 0
-            func open(_ available: String?, automatic: Bool = true, allowed: Bool = true) -> Bool {
+            func open(_ available: SafeStorage.StoredSecret, automatic: Bool = true, allowed: Bool = true) -> Bool {
                 SafeStorage.prepare(profileIsFree: true, mayUseKeychainKey: allowed, root: root,
                                     canMigrate: { false }, readSecret: { fatalError("unexpected migration") })
                 return SafeStorage.canStartChromium(automaticUpdate: automatic) {
@@ -183,15 +184,27 @@ struct SafeStorageTests {
                     return available
                 }
             }
-            expect(open(nil, automatic: false), "a normal launch keeps the lazy lookup")
-            expect(open(nil, allowed: false), "a test launch stays on its mock key")
+            expect(open(.refused, automatic: false), "a normal launch keeps the lazy lookup")
+            expect(open(.refused, allowed: false), "a test launch stays on its mock key")
             expect(reads == 0, "neither launch probes the Keychain")
-            expect(!open(nil), "a denied Keychain read stops Chromium before it loads the cookies")
-            expect(!open(""), "an empty item cannot open the profile")
+            expect(!open(.refused), "a denied Keychain read stops Chromium before it loads the cookies")
+            expect(!open(.found("")), "an empty item cannot open the profile")
             let preserved = try Data(contentsOf: db)
             expect(saved == preserved, "failed attempts left the cookie database untouched")
-            expect(open(testSecret), "the same profile opens on the next launch after unlock")
+            expect(open(.found(testSecret)), "the same profile opens on the next launch after unlock")
             expect(reads == 3, "each automatic launch checks the item once")
+        }
+    }
+
+    // A reset login Keychain, or a data folder brought from another Mac: the profile's marker is there and the item is not.
+    // Stopping would leave Cra closed for good, since nothing can be unlocked.
+    private static func automaticRelaunchStartsWithoutAnItem() throws {
+        try withTempDir { root in
+            SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { true }, readSecret: { testSecret })
+            SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { false }, readSecret: { fatalError("unexpected migration") })
+            expect(SafeStorage.usesKeychain, "the profile is the Keychain's")
+            expect(SafeStorage.canStartChromium(automaticUpdate: true) { .missing }, "a missing item doesn't keep Cra closed")
+            expect(!SafeStorage.canStartChromium(automaticUpdate: true) { .refused }, "one that is there and refused does")
         }
     }
 

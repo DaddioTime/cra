@@ -248,6 +248,7 @@ enum IdleTimersPrefsTests {
         SoftwareUpdater.keychainLocked = { false }
         testAutomaticRestartWaitsForPagesAndDownloads()
         testAutomaticRestartWaitsOutADarkWake()
+        testRefusedKeychainMakesTheNextLaunchANormalOne()
         SoftwareUpdater.screenLocked = screen
         SoftwareUpdater.keychainLocked = keychain
         testTranslatedSitePromptsResetCoversContainers()
@@ -1194,6 +1195,30 @@ enum IdleTimersPrefsTests {
         clock.advance(by: 1)
         app.pageQuestions.removeFirst()(false)
         expect(installs == 1 && app.relaunches == 1, "with nothing to lose the update restarts Cra")
+    }
+
+    /// The updated Cra couldn't read its Keychain item and closed before prepareLaunchFlags: opened by hand it isn't an
+    /// automatic restart any more, so it can't close itself again (PR #3214). The update itself is still noted.
+    @MainActor
+    private static func testRefusedKeychainMakesTheNextLaunchANormalOne() {
+        let suite = "CraRefusedTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let read = SoftwareUpdater.systemCapabilities
+        defer { SoftwareUpdater.systemCapabilities = read }
+        SoftwareUpdater.systemCapabilities = { 0b1111 }
+        func automatic() -> Bool {
+            SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate(dataFolder: nil, bundleID: UpdateMarker.installedBundleID, defaults: defaults) {
+                expect(false, "awake and unlocked, nothing waits")
+            }
+        }
+        defaults.set(true, forKey: "automaticUpdateWillRelaunchApp")
+        defaults.set("1001", forKey: "updateSummaryPendingBuild")
+        SoftwareUpdater.keychainLocked = { false }
+        expect(automatic(), "the updated Cra starts as the automatic restart")
+        SoftwareUpdater.forgetAutomaticRestart(defaults: defaults)
+        expect(!automatic(), "the next launch is the person's own")
+        expect(defaults.string(forKey: "updateSummaryPendingBuild") == "1001", "and still says what was updated")
     }
 
     /// In a dark wake macOS cannot show a Keychain prompt, so a Cra restarted then can't read its cookies' key (PR #3107): the

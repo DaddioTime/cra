@@ -30,7 +30,7 @@ enum SafeStorage {
         guard prepared else { return nil }
         if !usesKeychain { return mockKey }
         if !keyLoaded {
-            loadedKey = keychainSecret(createIfMissing: false).map(ChromiumCrypto.key(fromSecret:))
+            loadedKey = keychainSecret().map(ChromiumCrypto.key(fromSecret:))
             keyLoaded = true
             if loadedKey == nil { NSLog("Cra: no secret from the \(service) Keychain item") }
         }
@@ -48,13 +48,22 @@ enum SafeStorage {
     private static let databases = ["Cookies", "Extension Cookies", "Safe Browsing Cookies", "Login Data",
                                     "Login Data For Account", "Web Data", "Account Web Data"]
 
+    /// What the Keychain says about Cra's item.
+    enum StoredSecret {
+        case found(String), missing, refused
+    }
+
     /// After an unattended restart, check the actual item before Chromium can discard cookies
     /// it cannot decrypt. The default Keychain being unlocked doesn't guarantee access to this
     /// item. Never create a replacement here. A normal launch keeps its lazy lookup.
-    static func canStartChromium(automaticUpdate: Bool,
-                                 readExisting: () -> String? = { keychainSecret(createIfMissing: false) }) -> Bool {
+    /// No item at all (a reset Keychain, a data folder from another Mac) starts as ever: no unlocking brings it back.
+    static func canStartChromium(automaticUpdate: Bool, readExisting: () -> StoredSecret = { storedSecret() }) -> Bool {
         guard automaticUpdate, usesKeychain else { return true }
-        return readExisting()?.isEmpty == false
+        switch readExisting() {
+        case .found(let secret): return !secret.isEmpty
+        case .missing: return true
+        case .refused: return false
+        }
     }
 
     /// Called from main.swift before Chromium starts. Only migrates when `profileIsFree`
@@ -63,7 +72,7 @@ enum SafeStorage {
         prepare(profileIsFree: profileIsFree, mayUseKeychainKey: mayUseKeychainKey,
                 root: AppPaths.chromiumCache,
                 canMigrate: { isSignedByTeam && frameworkUsesCraItem },
-                readSecret: { keychainSecret(createIfMissing: true) })
+                readSecret: { keychainSecret() })
     }
 
     static func prepare(profileIsFree: Bool, mayUseKeychainKey: Bool = true, root: URL, canMigrate: () -> Bool, readSecret: () -> String?) {
@@ -98,18 +107,26 @@ enum SafeStorage {
         }
     }
 
-    /// The item's secret, made the way Chromium makes one (16 random bytes, base64) when
-    /// there is none yet. Cra creates it, so macOS lets Cra read it without asking.
-    private static func keychainSecret(createIfMissing: Bool) -> String? {
+    /// The item as it is, never made here.
+    private static func storedSecret() -> StoredSecret {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecAttrAccount as String: account, kSecReturnData as String: true,
                                     kSecMatchLimit as String: kSecMatchLimitOne]
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecSuccess, let data = result as? Data { return String(data: data, encoding: .utf8) }
-        guard createIfMissing, status == errSecItemNotFound else {
-            NSLog("Cra: reading the \(service) Keychain item failed (\(status))")
-            return nil
+        if status == errSecSuccess, let data = result as? Data, let secret = String(data: data, encoding: .utf8) { return .found(secret) }
+        if status == errSecItemNotFound { return .missing }
+        NSLog("Cra: reading the \(service) Keychain item failed (\(status))")
+        return .refused
+    }
+
+    /// The item's secret, made the way Chromium makes one (16 random bytes, base64) when
+    /// there is none yet. Cra creates it, so macOS lets Cra read it without asking.
+    private static func keychainSecret() -> String? {
+        switch storedSecret() {
+        case .found(let secret): return secret
+        case .refused: return nil
+        case .missing: break
         }
         var bytes = [UInt8](repeating: 0, count: 16)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }

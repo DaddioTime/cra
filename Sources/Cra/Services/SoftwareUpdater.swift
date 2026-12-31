@@ -264,6 +264,9 @@ extension SoftwareUpdater {
         return true
     }
 
+    /// This launch ends before prepareLaunchFlags: the next one isn't the automatic restart's.
+    static func forgetAutomaticRestart(defaults: UserDefaults = .standard) { defaults.removeObject(forKey: Keys.autoRelaunch) }
+
     /// Reads what the launch before this one noted: an update it was about to start (UpdateMarker), and that the restart was
     /// automatic. The arguments are the tests'.
     func prepareLaunchFlags(environment: [String: String] = ProcessInfo.processInfo.environment, defaults d: UserDefaults = .standard,

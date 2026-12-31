@@ -149,6 +149,8 @@ MainActor.assumeIsolated {
     if profileIsFree, !isHeadless, !SafeStorage.canStartChromium(automaticUpdate: automaticUpdate) {
         CraLog.note("launch: the updated Cra could not read its existing Keychain item, leaving Chromium closed")
         CraLog.flush()
+        // Opening Cra again is the person's own launch, where macOS can ask for the Keychain's password.
+        SoftwareUpdater.forgetAutomaticRestart()
         let alert = AppDialog(title: L10n.tr("Cra couldn’t access your Keychain"),
                               message: L10n.tr("Cra stopped before opening your profile to protect your saved sign-ins. Unlock your login Keychain and reopen Cra."))
         alert.runModal()
