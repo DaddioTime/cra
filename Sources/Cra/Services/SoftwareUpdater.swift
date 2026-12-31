@@ -1,6 +1,7 @@
 import AppKit
 import IOKit.pwr_mgt
 import Observation
+import Security
 import Sparkle
 
 /// Arc's SoftwareUpdaterClient, rebuilt from the same parts (docs/arc-reverse-engineering.md,
@@ -243,6 +244,28 @@ extension SoftwareUpdater {
 
     /// Shortens every wait of the automatic restart to this many seconds, for testing.
     private var quickRestart: TimeInterval? { ProcessInfo.processInfo.environment["CRA_UPDATE_IDLE_SECONDS"].flatMap(TimeInterval.init) }
+
+    /// The old Cra decides when to quit. It may predate the dark wake check (#3107), or the Mac may
+    /// have gone back to sleep while Sparkle installed the update. Wait before AppKit and Chromium start:
+    /// opening the profile without its Keychain key can cost every site its cookies. Leave the marker for
+    /// prepareLaunchFlags, which also decides whether to bring the window forward.
+    static func waitToOpenProfileAfterAutomaticUpdate(
+        dataFolder: String? = ProcessInfo.processInfo.environment["CRA_DATA_DIR"],
+        bundleID: String? = Bundle.main.bundleIdentifier, defaults: UserDefaults = .standard,
+        pause: () -> Void = { RunLoop.main.run(until: Date(timeIntervalSinceNow: 1)) }
+    ) -> Bool {
+        guard UpdateMarker.isOurs(dataFolder: dataFolder, bundleID: bundleID),
+              defaults.bool(forKey: Keys.autoRelaunch) else { return false }
+        guard let reason = profileBlocker else { return true }
+        CraLog.note("launch: waiting to open the profile after an automatic update: \(reason)")
+        // No app run loop yet. Service the main run loop between checks so a wake or unlock can be delivered.
+        repeat { autoreleasepool { pause() } } while profileBlocker != nil
+        CraLog.note("launch: the automatic update can now check Safe Storage")
+        return true
+    }
+
+    /// This launch ends before prepareLaunchFlags: the next one isn't the automatic restart's.
+    static func forgetAutomaticRestart(defaults: UserDefaults = .standard) { defaults.removeObject(forKey: Keys.autoRelaunch) }
 
     /// Reads what the launch before this one noted: an update it was about to start (UpdateMarker), and that the restart was
     /// automatic. The arguments are the tests'.
@@ -642,7 +665,7 @@ extension SoftwareUpdater {
 
     /// Why the automatic restart waits, as far as Cra knows without asking the pages.
     private func restartBlocker(_ app: AppDelegate, media: Bool = true) -> String? {
-        if UpdateRestartHold.isDarkWake(capabilities: Self.systemCapabilities()) { return "the Mac is only half awake (dark wake)" }
+        if let reason = Self.profileBlocker { return reason }
         if let reason = app.autoUpdateBlocker() { return reason }
         if media, Self.holdsPowerAssertion { return "a page is playing media" }
         if UpdateRestartHold.downloadsSettling(lastEnded: DownloadHistory.shared.lastEnded, now: app.composition.clock.now) { return "a download just ended" }
@@ -673,6 +696,23 @@ extension SoftwareUpdater {
         guard let app = NSApp.delegate as? AppDelegate else { return }
         if let reason = restartBlocker(app, media: false) { return CraLog.note("restart hold \(label): \(reason)") }
         askPages(app) { CraLog.note("restart hold \(label): \($0 ?? "none")") }
+    }
+
+    private static var profileBlocker: String? {
+        UpdateRestartHold.profileBlocker(capabilities: systemCapabilities(), screenLocked: screenLocked(),
+                                         keychainLocked: keychainLocked())
+    }
+
+    static var screenLocked: () -> Bool = {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
+    /// The file-based default Keychain's lock bit only. No item lookup, password or unlock prompt.
+    /// Only queried while the screen is locked, on a pending automatic restart or its relaunch.
+    static var keychainLocked: () -> Bool? = {
+        var status: SecKeychainStatus = 0
+        guard SecKeychainGetStatus(nil, &status) == errSecSuccess else { return nil }
+        return status & kSecUnlockStateStatus == 0
     }
 
     /// What the Mac has awake now, for UpdateRestartHold.isDarkWake. Replaced in tests.

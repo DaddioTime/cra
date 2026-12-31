@@ -10,7 +10,7 @@ ROOT="$PWD"
 DIR="$(mktemp -d "${TMPDIR:-/tmp}/cra-update-newest.XXXXXX")"
 PORT=$((20000 + RANDOM % 20000))
 MODES=("${@:-}")
-[ -n "${MODES[0]}" ] || MODES=(quiet click same offline lost found)
+[ -n "${MODES[0]}" ] || MODES=(quiet click same offline lost found wake)
 SERVER=""
 cleanup() {
   if [ -n "$SERVER" ]; then kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null || true; fi
@@ -97,6 +97,7 @@ prepare() {
 # What each must report, in order, among its other lines; the last is the build in the app's place afterwards.
 expected() {
   case "$1" in
+    wake)    echo "waits 1001|restarts|dark wake|resumes automatic update|runs 1001|installed 1001" ;;
     quiet)   echo "waits 1001|warms 1001|waits 1002|1001 stopped|warmed 1002|installed 1002" ;;
     click)   echo "waits 1001|restarts|runs 1002|installed 1002" ;;
     same)    echo "waits 1001|restarts|runs 1001|installed 1001" ;;
@@ -116,7 +117,7 @@ run() {
   for _ in $(seq 150); do
     build="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$d/Swap.app/Contents/Info.plist" 2>/dev/null || true)"
     if [ "$build" = "$want" ]; then
-      case "$mode" in click|same|offline) grep -q "^runs $want" "$d/report.txt" && break ;; *) break ;; esac
+      case "$mode" in click|same|offline|wake) grep -q "^runs $want" "$d/report.txt" && break ;; *) break ;; esac
     fi
     sleep 0.1
   done
