@@ -3488,7 +3488,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let bindings = ExtensionCommands.bindings(prefJSON: json)
         guard !bindings.isEmpty,
               let binding = ExtensionCommands.binding(in: bindings, characters: event.charactersIgnoringModifiers ?? "",
-                                                      keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue) else { return false }
+                                                      keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue,
+                                                      typable: KeyboardLayoutCharacters.types) else { return false }
         extensionCommandPress = event.timestamp
         noteExtensionUse(in: main)
         guard ExtensionCommands.opensPopup(binding.command) else {

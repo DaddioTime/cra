@@ -125,6 +125,7 @@ ExclusiveAccessNotice.swift	KeyboardLockEscape.reset()	KeyboardLockEscape shows 
 ExtensionActionState.swift	ExtensionActionStates.apply(_:tab:)	ExtensionActionStates shows none of what it holds
 ExtensionActionState.swift	ExtensionActionStates.removeTab(_:)	ExtensionActionStates shows none of what it holds
 ExtensionCommands.swift	ExtensionCommands.binding(in:characters:keyCode:modifiers:)	ExtensionCommands.Binding has no public initializer
+ExtensionCommands.swift	ExtensionCommands.binding(in:characters:keyCode:modifiers:typable:)	ExtensionCommands.Binding has no public initializer
 ExtensionCopyRemovals.swift	ExtensionCopyRemovals.wasRemoved(folder:copyPath:extensionID:profile:settings:)	ExtensionCopyRemovals shows none of what it holds
 ExtensionFiles.swift	ExtensionFiles.file(_:in:)	reads or writes files
 ExtensionHotReload.swift	HotReloadSyncLimits.copyFiltered(from:to:maxFiles:maxTotalBytes:fileManager:)	FileManager has no written form here
