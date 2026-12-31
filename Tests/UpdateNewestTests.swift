@@ -63,9 +63,10 @@ final class AppDelegate {
     func useNormalWindow(forSpace id: UUID? = nil) -> MainWindowStub { main }
     var normalWindow: MainWindowStub { main }
     func unlockSpace(_ id: UUID, then: @escaping @MainActor () -> Void) { then() }
-    /// The Mac these tests run on may be idle for real: only a click restarts here.
-    func autoUpdateBlocker() -> String? { "a test runs" }
-    func pageWantsToStay(_ done: @escaping @MainActor (Bool) -> Void) { done(true) }
+    /// Only the wake case allows an automatic restart, regardless of the real Mac's idle time.
+    var allowsRestart = false
+    func autoUpdateBlocker() -> String? { allowsRestart ? nil : "a test runs" }
+    func pageWantsToStay(_ done: @escaping @MainActor (Bool) -> Void) { done(!allowsRestart) }
 }
 
 @MainActor
@@ -136,8 +137,27 @@ enum UpdateNewestTests {
         let arguments = CommandLine.arguments
         if arguments.count > 2, arguments[1] == "sign" { return sign(arguments[2], Array(arguments.dropFirst(3))) }
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        guard let mode = try? String(contentsOf: Report.folder.appendingPathComponent("mode"), encoding: .utf8) else { exit(1) }
+        if mode == "wake" {
+            // Sparkle hands the update to a new process. Simulate sleep during the handoff, then a full wake.
+            var asleep = build == "1001"
+            SoftwareUpdater.systemCapabilities = {
+                if asleep {
+                    Report.line("dark wake")
+                    asleep = false
+                    return 0b1001
+                }
+                return 0b1111
+            }
+            SoftwareUpdater.screenLocked = { false }
+            if SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate() {
+                updater.prepareLaunchFlags()
+                if updater.launchedByAutoUpdate { Report.line("resumes automatic update") }
+            }
+            setenv("CRA_UPDATE_IDLE_SECONDS", "0", 1)
+        }
         Report.line("runs \(build)")
-        guard build == "1000", let mode = try? String(contentsOf: Report.folder.appendingPathComponent("mode"), encoding: .utf8) else { exit(0) }
+        guard build == "1000" else { exit(0) }
         // Never on screen, nor in front: the updater activates Cra when it shows its window.
         NSApplication.shared.setActivationPolicy(.prohibited)
         app = AppDelegate(clock: clock)
@@ -190,6 +210,9 @@ enum UpdateNewestTests {
         await wait("waits 1001") { updater.readyRelease?.build == "1001" }
         await wait("warms 1001") { warming("1001") }
         switch mode {
+        case "wake":
+            app.allowsRestart = true
+            await wait("never") { false }
         case "quiet":
             Report.move("next.xml", "appcast.xml")
             clock.ahead = 8 * 3600
