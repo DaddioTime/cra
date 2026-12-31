@@ -190,6 +190,7 @@
 "Reset Pinned Tab" = "固定したタブをリセット";
 "Mute / Unmute Tab" = "タブをミュート/ミュート解除";
 "Unload Tab" = "タブをメモリから解放";
+"Unload Other Tabs" = "ほかのタブをメモリから解放";
 "Pause All Media" = "すべてのメディアを一時停止";
 "Reset all tabs in this Space" = "このスペースの固定したタブをすべてリセット";
 "Collapse All Folders" = "すべてのフォルダーを折りたたむ";
@@ -1528,6 +1529,7 @@
 "Open a new tab at the end of the current tab’s group or folder." = "現在のタブがあるグループかフォルダーの最後に、新しいタブを開きます。";
 "Return a pinned tab to its original URL." = "固定したタブを、元のURLに戻します。";
 "Close the open tab’s page to free memory. The tab stays, and loads again when you open it." = "現在のタブのページを閉じて、メモリを解放します。タブは残り、次に開いたときに読み込み直します。";
+"Close the page of every tab that isn’t on screen to free memory. Tabs playing sound, in a call or with unsaved text stay loaded." = "表示していないタブのページをすべて閉じて、メモリを解放します。音が出ているタブ、通話中のタブ、入力した文字が残っているタブは、メモリに残ります。";
 "Mute or unmute the tab." = "タブをミュートするか、ミュートを解除します。";
 "Pause the audio and video playing in every window, space and profile. Sleeping tabs stay asleep, and nothing starts playing again by itself." = "すべてのウインドウ、スペース、プロファイルで再生中のオーディオとビデオを一時停止します。スリープ中のタブはそのままで、自動的に再生が再開されることはありません。";
 "Go back a page." = "前のページに戻ります。";
@@ -2736,6 +2738,8 @@
 "Settings" = "設定";
 "Developer Mode" = "デベロッパーモード";
 "Automatic Picture-In-Picture" = "自動ピクチャインピクチャ";
+"Off for Today" = "今日だけオフにする";
+"Off Until I Turn It Back On" = "オンに戻すまでオフにする";
 "Blocked" = "ブロック";
 "Ad Blocking" = "広告ブロック";
 "Off · Reload page" = "オフ · 再読み込みで反映";
@@ -2965,6 +2969,8 @@
 "Cra was replaced while it opened" = "起動中にCraが置き換えられました";
 "Open Cra again." = "Craをもう一度開いてください。";
 "Cra could not start Chromium" = "CraがChromiumを起動できませんでした";
+"Cra couldn’t access your Keychain" = "キーチェーンにアクセスできませんでした";
+"Cra stopped before opening your profile to protect your saved sign-ins. Unlock your login Keychain and reopen Cra." = "保存されているログイン情報を保護するため、プロファイルを開く前に起動を中止しました。ログインキーチェーンのロックを解除して、Craをもう一度開いてください。";
 "Chromium failed to initialize. See %@." = "Chromiumの初期化に失敗しました。%@を確認してください。";
 "Let a tool on this Mac control Cra?" = "このMacのツールにCraの操作を許可しますか?";
 "It will see and control everything open in Cra, including the sites you’re signed in to. Allow it only if you just started the tool yourself. You can turn this off at chrome://inspect." = "許可すると、ログイン中のサイトも含めて、Craで開いているすべてのものを見たり操作したりできるようになります。自分でこのツールを起動した直後の場合だけ、許可してください。この機能はchrome://inspectでオフにできます。";
@@ -3932,6 +3938,7 @@
 "trigger.toggleDeveloperMode" = "開発者モード 開発モード";
 "trigger.toggleSidebar" = "サイドバー切り替え 横のバー";
 "trigger.toggleToolbar" = "ツールバー切り替え アドレスバー";
+"trigger.unloadOtherTabs" = "スリープ メモリ解放 休止 他のタブ 一括解放";
 "trigger.unloadTab" = "スリープ メモリ解放 休止";
 "trigger.viewArchive" = "閲覧履歴 ヒストリー 過去のページ";
 "trigger.viewBoosts" = "ブースト ブースト一覧";
