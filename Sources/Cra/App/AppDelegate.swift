@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         engine.safariEngineCommand = { [weak self] in self?.main?.safariEngineCommandTitle }
         // Its extensions, as "Extension: <name>" rows (#1580).
         engine.extensionCommands = { [weak self] in self?.main?.extensionCommandItems ?? [] }
+        // The commands that can act in the window in front, the ones its menu doesn't dim (#3207).
+        engine.commandNeedMet = { [weak self] in self?.meets($0) ?? true }
         engine.groupMakerIcon = { [weak self] in self?.main?.keepsGroupMakerIcon($0, group: $1) ?? false }
         suggestionEngine = engine
         return engine
@@ -3045,21 +3047,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 && (store.settings.darkenWebsites || (dark && DarkWebsitesSetting.engineSupportsAdaptiveDark))
             item.state = eligible && url.map { store.settings.darkensSite(url: $0) } == true ? .on : .off
             return eligible
-        case "copyURLQuote", "savePageAs", "captureFullPage", "capturePortrait", "share", "installApp":
-            if let little = keyLittleWindow { return little.hasPage }
-            return store.selectedTabID != nil
         case "revealTab": return store.selectedTabID != nil
-        case "unloadTab": return keyLittleWindow == nil && store.selectedTabID != nil
-        // Reader reads the window's selected tab; a Little Window in front has none of its own (#1202).
-        case "readerMode": return keyLittleWindow == nil && store.selectedTabID != nil
         case "closeTab":
             // Arc shows Close Tab only while a tab is selected; ⌘W still closes the window (#279).
             item.isHidden = !FileMenu.shows("closeTab", tabSelected: store.selectedTabID != nil, cards: store.settings.folderCards)
         case "closeGroup":
             item.isHidden = !FileMenu.shows("closeGroup", tabSelected: store.selectedTabID != nil, cards: store.settings.folderCards)
-            return keyLittleWindow == nil && store.selectedTabID.flatMap { store.groupToClose(with: $0) } != nil
-        case "newProfile": return !main.isIncognito
-        case "clearArchive": return !store.archive.isEmpty
         case "resetSpaceTabs": return !main.isStandalone
         case "toggleDeveloperMode":
             let url = keyLittleWindow.map { $0.hasPage ? $0.currentURL : nil } ?? store.selectedTab?.tab?.url
@@ -3087,25 +3080,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return little != nil
         case "littleWindowOpenInMenu": return keyLittleWindow?.hasPage ?? false
         case "checkForUpdates": return SoftwareUpdater.shared.validateMenuItem(item)
-        case "closeSplitPane", "separateFromSplit", "flipSplitOrientation", "expandSplitPane":
-            return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
-        case "addSplitView", "addRightSplit", "addBottomSplit": return store.selectedTabID != nil
-        case "editTheme", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
         case let id? where id == SpaceLockCommand.toggle || id == SpaceLockCommand.remove:
             let lock = spaceLockInFront
             return SpaceLockCommand.offers(id, state: lock.state, standalone: lock.standalone)
-        // A Blank Window has no favorites or pinned section to put a tab in (Arc).
-        case "favoriteTab", "newFolder", "resetTab": return !main.isBlank
         case let id? where LiveFolderPluginStore.shared.entry(forCommand: id) != nil: return !main.isStandalone
-        case "joinNextMeeting": return LiveCalendarClient.shared.nextCall()?.meetingURL != nil
-        case "closeLittleWindows": return !littleWindows.isEmpty
         case let id? where id.hasPrefix("moveTabToSpace"):
             guard let n = Int(id.dropFirst(14)), n >= 1, n <= store.spaceOrder.count else { return false }
             if let little = keyLittleWindow { return little.hasPage }
             return store.selectedTabID != nil && !main.isIncognito
         default: break
         }
-        return true
+        // What the command needs in front, as the command bar asks (#3207).
+        return (item.representedObject as? String).map { CommandNeed.canAct($0, met: meets) } ?? true
+    }
+
+    /// Whether the window in front has what a command needs (CommandNeed, #3207): the menu bar dims the command without it,
+    /// and the command bar leaves it out.
+    func meets(_ need: CommandNeed) -> Bool {
+        switch need {
+        case .split: keyLittleWindow == nil && store.selectedTabID.flatMap { store.splitContaining($0) } != nil
+        // A Little Window in front has no tab of its own (#1202).
+        case .tab: keyLittleWindow == nil && store.selectedTabID != nil
+        case .page: keyLittleWindow.map(\.hasPage) ?? (store.selectedTabID != nil)
+        case .group: keyLittleWindow == nil && store.selectedTabID.flatMap { store.groupToClose(with: $0) } != nil
+        case .archive: !store.archive.isEmpty
+        case .littleWindow: !littleWindows.isEmpty
+        case .meeting: LiveCalendarClient.shared.nextCall()?.meetingURL != nil
+        case .spaces: !main.isStandalone
+        // A Blank Window has no favorites or pinned section to put a tab in (Arc).
+        case .pinnedSection: !main.isBlank
+        case .notIncognito: !main.isIncognito
+        }
     }
 
     /// Testing aid: with CRA_COMMAND_FILE set, every line appended to that file

@@ -190,6 +190,12 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   `arcTypeTravelTriggers`, a semicolon-separated list of words the command bar finds it by besides its title ("clear
   tabs" for Clear Today, "mood board" for New Easel). Cra: ActionAliases.arc holds the lists for
   the commands Cra has, without "extension" for New Boost and "unload" for Close Tab, which name other things in Cra.
+- [O] A command that can't act isn't in the bar (31 Dec, the reporter's recording of Arc's whole Actions list in GitHub
+  #3208, a pinned tab in no split; #3207): Add Split View and Add Left/Right/Bottom Split are listed, and `MainMenu.nib`'s
+  Close this Split Pane, Separate Page from Split View and Expand Current Split aren't. Clear Today, Clear Archive and Reset
+  all tabs in this Space are. In the binary `TypeTravelMainMenuIndex` keeps `itemsByTypeTravelId` and a `MenuItemSnapshot`
+  of each item, with `AlwaysEnabledTypeTravelIDs` beside them [I: it lists the items the menu has enabled, and those;
+  the list's contents weren't read]. Cra: CommandNeed, for the menu bar and the command bar alike.
 - [O] Entering and leaving a scope (3 Nov, Arc 1.171, disassembly of `CommandBar.CommandBarContainer` + a 120 fps
   recording of Little Arc, "youtube" Tab): the container's layer gets `arc_commandBarBounce`, a CASpringAnimation on
   `transform` toward scale 0.95 about the centre (damping ratio 0.9, response 0.7: stiffness ≈ 80.57, damping ≈ 16.16,

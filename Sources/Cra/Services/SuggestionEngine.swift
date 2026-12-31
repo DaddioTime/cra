@@ -91,6 +91,8 @@ final class SuggestionEngine {
     var safariEngineCommand: () -> String? = { nil }
     /// The extensions of the browser window's page in front, as Arc's "Extension: <name>" rows (ExtensionCommand, #1580).
     var extensionCommands: () -> [ExtensionCommand.Item] = { [] }
+    /// Whether the window in front has what a command needs to do anything; one without it isn't listed (CommandNeed, #3207).
+    var commandNeedMet: (CommandNeed) -> Bool = { _ in true }
     /// Whether the icon of an extension that made a tab group is on hand for that group's row, by the group (GroupIcon).
     var groupMakerIcon: (_ extensionID: String, _ group: UUID) -> Bool = { _, _ in false }
 
@@ -1185,7 +1187,8 @@ final class SuggestionEngine {
             let triggers = a.triggers + ActionAliases.words(a.id) + L10n.searchWords(a.id)
             var s = L10n.searchNames(english).map { nameScore($0, triggers: triggers) }.max() ?? 0
             if scoped { s = ActionSearchScope.score(s, typed: q, words: a.triggers) }
-            guard s > 0 else { continue }
+            // Asked last: only the commands the text names look at the window.
+            guard s > 0, CommandNeed.canAct(a.id, met: commandNeedMet) else { continue }
             out.append((Suggestion(id: "cmd:\(a.id)", kind: .command(a.id), title: name, subtitle: L10n.tr("Command"),
                                    url: nil, faviconKey: nil, symbol: a.symbol ?? "command", trailing: a.primary?.display, score: s,
                                    startsName: s >= Self.startsNameScore),
