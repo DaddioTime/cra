@@ -2402,6 +2402,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             }
         } else if active {
             // The floating window's hover controls act on this tab.
+            let videoURL = browser.currentURL
             PictureInPictureChrome.shared.actions = PictureInPictureActions(
                 backToTab: { [weak self] in self?.bringToFront(id) },
                 togglePlayback: { [weak browser] in browser?.togglePictureInPicturePlayback() },
@@ -2412,6 +2413,19 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
                     guard let self else { return }
                     self.runtimes[id].map { $0.pictureInPictureMinimizedAt = $0.browser.currentURL }
                     self.minimizePictureInPicture(id)
+                },
+                disableAutoPiP: AppSettings.siteKey(for: videoURL).flatMap { site in
+                    guard !site.isEmpty else { return nil }
+                    return { [weak self, weak browser] todayOnly in
+                        guard let self, let browser, browser.isInPictureInPicture,
+                              AppSettings.siteKey(for: browser.currentURL) == site else { return }
+                        if todayOnly {
+                            self.store.settings.pauseAutoPictureInPictureToday(url: videoURL)
+                        } else {
+                            self.store.settings.setAutoPictureInPicture(false, site: site)
+                        }
+                        self.minimizePictureInPicture(id)
+                    }
                 },
                 captions: { [weak browser] last, answer in
                     // Left waiting in the page until the video's subtitles differ from `last` (PictureInPictureCaptions).

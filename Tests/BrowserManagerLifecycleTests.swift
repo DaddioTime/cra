@@ -686,6 +686,7 @@ enum BrowserManagerLifecycleTests {
         minimizedVideoCase()
         await userPictureInPictureStaysOnReturnCase()
         pictureInPictureMinimizeCase()
+        pictureInPictureSiteOptionsCase()
         pictureInPictureMinimizeSilentCase()
         lockedSpacePagesCase()
         pictureInPictureBackToTabSpaceCase()
@@ -6686,6 +6687,27 @@ enum BrowserManagerLifecycleTests {
         expect(!ra.browser.isInPictureInPicture && ra.browser.pictureInPictureExits == exits + 1,
                "automatic Picture in Picture comes home when its tab is back")
         manager.closeAll()
+    }
+
+    // promise: #3043
+    @MainActor
+    private static func pictureInPictureSiteOptionsCase() {
+        for today in [true, false] {
+            let store = SidebarStore()
+            store.settings.autoPictureInPicture = true
+            let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+            let url = "https://film.test/watch"
+            let id = store.createTab(url: url).id
+            let browser = manager.ensureRuntime(for: id)!.browser
+            browser.currentURL = url
+            browser.isInPictureInPicture = true
+            manager.browser(browser, didChangePictureInPicture: true)
+            PictureInPictureChrome.shared.actions?.disableAutoPiP?(today)
+            expect(!store.settings.allowsAutoPictureInPicture(url: url), "the video's site is off")
+            expect(store.settings.allowsAutoPictureInPicture(url: "https://other.test"), "other sites are unchanged")
+            expect(!browser.isInPictureInPicture && browser.pictureInPictureCloses == 0, "minimized without pausing")
+            manager.closeAll()
+        }
     }
 
     // promise: #434

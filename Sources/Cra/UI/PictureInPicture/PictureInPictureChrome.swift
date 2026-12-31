@@ -12,6 +12,7 @@ struct PictureInPictureActions {
     /// Arc's Minimize: out of Picture in Picture with the video playing on in its tab, which
     /// stays where it is; the sidebar player then has it (#434).
     var minimize: () -> Void = {}
+    var disableAutoPiP: ((_ todayOnly: Bool) -> Void)?
     /// The page's subtitle lines, once they differ from the ones given (nil: no answer).
     var captions: (String, @escaping (String?) -> Void) -> Void = { _, _ in }
 }
