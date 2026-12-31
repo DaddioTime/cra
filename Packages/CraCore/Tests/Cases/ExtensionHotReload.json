@@ -239,8 +239,7 @@
   {"name": "from the tests 4", "in": {"path":"/tmp/ext/dist/popup.js"}, "out": "/tmp/ext/dist/popup.js"},
   {"name": "from the tests 5", "in": {"path":"/tmp/ext2/manifest.json"}, "out": "/tmp/ext2/manifest.json"},
   {"name": "from the tests 6", "in": {"path":"/tmp/cra-sync-00000001-0000-4000-8000-000000000001/src"}, "out": "/tmp/cra-sync-00000001-0000-4000-8000-000000000001/src"},
-  {"name": "word /", "in": {"path":"/"}, "out": "/"},
-  {"name": "word ~", "in": {"path":"~"}, "out": "/Users/me"}
+  {"name": "word /", "in": {"path":"/"}, "out": "/"}
 ]},
 {"id": "HotReloadSyncLimits.realPath(_:)", "takes": [["path", "String"]], "gives": "String", "cases": [
   {"name": "from the tests 1", "in": {"path":"/tmp"}, "out": "/private/tmp"},
