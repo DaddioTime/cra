@@ -21,7 +21,11 @@ final class CommandBarView: NSView {
     /// The outer line is the view layer's own native border, as on the floating sidebar: one continuous clip,
     /// one continuous border, no overlapping shape-layer masks.
     private let innerBorder = CALayer()
+    /// The outer line round corners rounder than the others (the developer bar's and the card's bottom ones).
+    private var edgeArcs: [CALayer] = []
     private var innerInset: CGFloat = 0
+    /// The centred bar's corners, its shadow's too.
+    private static let centredRadius: CGFloat = 12
     /// For outlineReadout: Arc's "two" lines (dark) or "one" (light), or the faint "hairline" of the bars it wasn't read off.
     private var edge = "hairline"
     private let leadingIcon = NSImageView()
@@ -153,17 +157,27 @@ final class CommandBarView: NSView {
     /// The site's colour the bar holds while its search is on (#457), nil while it keeps its own.
     private var shownFill: RGB?
 
+    /// cra://debug?commandBarEdge= (#3254): the corners' curve, their least and largest radius, the outer line, how many corners it
+    /// needs carrying round, and where the inner line starts and how wide it is.
+    var edgeReadout: String {
+        layoutSubtreeIfNeeded()
+        guard let layer else { return "none" }
+        let radii = edgeArcs.map(\.cornerRadius) + [layer.cornerRadius]
+        let inner = innerBorder.isHidden ? "none" : String(format: "%.1f+%.1f", innerBorder.frame.minX, innerBorder.borderWidth)
+        return "curve=\(layer.cornerCurve.rawValue)/\(innerBorder.cornerCurve.rawValue) "
+            + String(format: "corners=%.0f-%.0f outer=%.1f", radii.min() ?? 0, radii.max() ?? 0, layer.borderWidth)
+            + " carried=\(edgeArcs.filter { $0.superlayer != nil }.count) inner=\(inner)"
+    }
+
     init(controller: CommandBarController, favicons: FaviconCache) {
         self.controller = controller
         self.favicons = favicons
         text = CommandTextField(controller: controller)
         super.init(frame: .zero)
         wantsLayer = true
-        let scale = NSScreen.main?.backingScaleFactor ?? 2
-        layer?.contentsScale = scale
-        for l in [innerBorder, shadowLayer, shadowCut] { l.contentsScale = scale }
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
+        innerBorder.cornerCurve = .continuous
         material.blendingMode = .behindWindow
         material.state = .active
         tint.wantsLayer = true
@@ -597,7 +611,8 @@ final class CommandBarView: NSView {
         guard let inner = rim.inner else { return }
         innerBorder.borderColor = Self.ink(inner.rgb, inner.alpha).cgColor
         innerBorder.borderWidth = CGFloat(rim.innerWidth)
-        innerInset = CGFloat(rim.innerInset)
+        // A layer's border runs inside its frame, and the rim gives the middle of the line: the two lines touch.
+        innerInset = CGFloat(rim.innerInset - rim.innerWidth / 2)
     }
 
     override func layout() {
@@ -617,27 +632,16 @@ final class CommandBarView: NSView {
         glass.fit(to: b)
         defer { syncShadow() }
         let radius = CGFloat(SidebarAddressPanel.cornerRadius)
-        let top: CGFloat = card?.top ?? developer?.topRadius ?? (compact ? radius : attached ? 10 : 12)
-        let bottom: CGFloat = card?.bottom ?? (developer != nil ? CGFloat(DeveloperBarPanel.bottomRadius) : compact ? radius : 12)
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        layer?.contentsScale = scale
-        layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
-        for l in [innerBorder, shadowLayer, shadowCut] { l.contentsScale = scale }
-        innerBorder.frame = b.insetBy(dx: innerInset, dy: innerInset)
-        innerBorder.cornerCurve = .continuous
-        // Uneven top/bottom radii use the sidebar's own LayerCorners quarters, still continuous.
-        if top == bottom, let l = layer {
-            l.cornerRadius = top
-            l.mask = nil
-            innerBorder.cornerRadius = max(0, top - innerInset)
-        } else if let l = layer {
-            LayerCorners.apply(l, radii: WindowCorners(topLeft: Double(top), topRight: Double(top),
-                                                       bottomLeft: Double(bottom), bottomRight: Double(bottom)), flipped: isFlipped)
-            LayerCorners.apply(innerBorder, radii: WindowCorners(
-                topLeft: Double(max(0, top - innerInset)), topRight: Double(max(0, top - innerInset)),
-                bottomLeft: Double(max(0, bottom - innerInset)), bottomRight: Double(max(0, bottom - innerInset))), flipped: isFlipped)
+        let top: CGFloat = card?.top ?? developer?.topRadius ?? (compact ? radius : attached ? 10 : Self.centredRadius)
+        let bottom: CGFloat = card?.bottom ?? (developer != nil ? CGFloat(DeveloperBarPanel.bottomRadius) : compact ? radius : Self.centredRadius)
+        if let layer {
+            let radii = WindowCorners(topLeft: Double(top), topRight: Double(top), bottomLeft: Double(bottom), bottomRight: Double(bottom))
+            LayerCorners.apply(layer, radii: radii, flipped: isFlipped)
+            LayerCorners.traceBorder(layer, radii: radii, flipped: isFlipped, arcs: &edgeArcs)
         }
+        // Only the centred bar has the inner line, and its corners are all alike.
+        innerBorder.frame = b.insetBy(dx: innerInset, dy: innerInset)
+        innerBorder.cornerRadius = max(0, top - innerInset)
         // The magnifier and row favicons share a centre; input and result titles align.
         let fh = developer?.inputHeight ?? (compact ? CGFloat(SidebarAddressPanel.inputHeight) : Self.fieldHeight)
         // Arc's panel centres its glyph, address and ⓘ 24 pt down its 45 pt row (#663).
@@ -732,9 +736,6 @@ final class CommandBarView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        layer?.contentsScale = scale
-        for l in [innerBorder, shadowLayer, shadowCut] { l.contentsScale = scale }
         // Drawn in the browser window (#1927) the material blurs the page under the bar, not the desktop (#2286).
         material.groundForOverlay(self)
         if let o = keyObserver { NotificationCenter.default.removeObserver(o) }
@@ -785,8 +786,8 @@ final class CommandBarView: NSView {
         if panel.frame != frame { panel.setFrame(frame, display: false) }
         let bounds = CGRect(origin: .zero, size: frame.size)
         let bar = CGRect(x: m, y: m, width: window.frame.width, height: window.frame.height)
-        // The bar's own shape: its 12 pt continuous corners (the plain bar's, top and bottom).
-        let shape = Self.continuousPath(bar, radius: 12)
+        // The bar's own shape: its continuous corners (the plain bar's, top and bottom).
+        let shape = Path(roundedRect: bar, cornerRadius: Self.centredRadius, style: .continuous).cgPath
         let scale = window.backingScaleFactor
         shadowLayer.contentsScale = scale
         shadowCut.contentsScale = scale
@@ -936,36 +937,6 @@ final class CommandBarView: NSView {
         (0, 1), (0.17, 1), (0.21, 0.89), (0.27, 0.67), (0.33, 0.52), (0.39, 0.36), (0.45, 0.30), (0.51, 0.23),
         (0.57, 0.185), (0.69, 0.107), (0.75, 0.078), (0.87, 0.06), (0.93, 0.026), (1, 0),
     ]
-
-    /// Continuous corner path for the shadow's `shadowPath` and cut, which need a CGPath: a cubic quarter with a
-    /// longer handle than a circle (0.65 vs 0.552) at the same 12 pt radius and tangent points. The visible bar
-    /// itself uses the system's `.continuous` corner via CALayer, as the floating sidebar does.
-    private static func continuousPath(_ r: CGRect, radius: CGFloat) -> CGPath {
-        let p = CGMutablePath()
-        let rad = max(0, radius)
-        let k = rad * 0.65
-        // Flipped view: minY is the top edge.
-        p.move(to: CGPoint(x: r.minX + rad, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX - rad, y: r.minY))
-        p.addCurve(to: CGPoint(x: r.maxX, y: r.minY + rad),
-                   control1: CGPoint(x: r.maxX - rad + k, y: r.minY),
-                   control2: CGPoint(x: r.maxX, y: r.minY + rad - k))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - rad))
-        p.addCurve(to: CGPoint(x: r.maxX - rad, y: r.maxY),
-                   control1: CGPoint(x: r.maxX, y: r.maxY - rad + k),
-                   control2: CGPoint(x: r.maxX - rad + k, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX + rad, y: r.maxY))
-        p.addCurve(to: CGPoint(x: r.minX, y: r.maxY - rad),
-                   control1: CGPoint(x: r.minX + rad - k, y: r.maxY),
-                   control2: CGPoint(x: r.minX, y: r.maxY - rad + k))
-        p.addLine(to: CGPoint(x: r.minX, y: r.minY + rad))
-        p.addCurve(to: CGPoint(x: r.minX + rad, y: r.minY),
-                   control1: CGPoint(x: r.minX, y: r.minY + rad - k),
-                   control2: CGPoint(x: r.minX + rad - k, y: r.minY))
-        p.closeSubpath()
-        return p
-    }
-
 }
 
 /// The card ⌥⌘N opens (#337), as the Little Window lays it out: the bar's corners (the window's at
