@@ -57,6 +57,16 @@ struct BookmarkHTMLTests {
         ])
     }
 
+    /// Where a page ends a comment: a short or misspelt one doesn't take the links after it.
+    @Test(arguments: ["<!-->", "<!--->", "<!-- old --!>", "<!---->"])
+    func aCommentEndsWhereAPageEndsIt(_ comment: String) {
+        let html = #"<DT><A HREF="https://one.test/">One</A>"# + comment + #"<DT><A HREF="https://two.test/">Two</A>"#
+        #expect(BookmarkHTML.entries(in: html) == [
+            .bookmark("One", url: "https://one.test/"),
+            .bookmark("Two", url: "https://two.test/"),
+        ])
+    }
+
     @Test func onlyTheNamedAttributeCounts() {
         let html = """
             <DT><H3 DATA-PERSONAL_TOOLBAR_FOLDER="true">Folder</H3>

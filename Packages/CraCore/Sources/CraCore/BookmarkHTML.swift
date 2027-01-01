@@ -15,8 +15,9 @@ public enum BookmarkHTML {
         let tag = #"<DT\s*>\s*<(H3|A)(?=\s|>)((?:[^>=]++|=\s*"[^"]*"|=\s*'[^']*'|=)*+)>(.*?)</\1\s*>|</DL\s*>"#
         // An unquoted address ends at whitespace or the tag's end. Keep the = signs in its query.
         let attribute = #"([^\s"'=<>/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>][^\s<>]*))"#
-        // Consume comments as one match, including any entries or closing folder tags inside.
-        let comment = #"(<!--).*?(?:-->|\z)"#
+        // Consume comments as one match, including any entries or closing folder tags inside. As in a page, <!--> and <!--->
+        // are whole comments, --!> ends one too, and one that never ends takes the rest of the file.
+        let comment = #"(<!--)(?:-?>|.*?(?:--!?>|\z))"#
         guard let tags = try? NSRegularExpression(pattern: tag + "|" + comment, options: [.caseInsensitive, .dotMatchesLineSeparators]),
               let attributes = try? NSRegularExpression(pattern: attribute) else { return [] }
         let source = html as NSString
