@@ -38,6 +38,25 @@ struct BookmarkHTMLTests {
         ])
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3261"))
+    func commentsCannotAddLinksOrCloseTheFolder() {
+        let html = """
+            <DT><H3>Work</H3><DL>
+            <!-- <DT><A HREF="https://old.test/">Old</A>
+            </DL><DT><H3>Retired</H3> -->
+            <DT><A HREF="https://docs.test/" TITLE="<!-- text -->">Docs</A>
+            <!-- </DL> -->
+            <DT><A HREF="https://news.test/">News</A>
+            </DL>
+            """
+        #expect(BookmarkHTML.entries(in: html) == [
+            .folder("Work", toolbar: false),
+            .bookmark("Docs", url: "https://docs.test/"),
+            .bookmark("News", url: "https://news.test/"),
+            .endFolder,
+        ])
+    }
+
     @Test func onlyTheNamedAttributeCounts() {
         let html = """
             <DT><H3 DATA-PERSONAL_TOOLBAR_FOLDER="true">Folder</H3>
